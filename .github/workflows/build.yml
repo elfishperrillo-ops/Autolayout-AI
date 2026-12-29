@@ -29,6 +29,7 @@ jobs:
           python3 -c "import json; p='AutoLayoutAI/mod.json'; d=json.load(open(p)); d['geode']='6.0.0'; json.dump(d,open(p,'w'),indent=2)"
 
       - name: Build Geode Android mod
+        id: build
         uses: geode-sdk/build-geode-mod@main
         with:
           target: Android64
@@ -38,5 +39,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: AutoLayoutAI-Android64
-          path: AutoLayoutAI/build-android64/*.geode
+          path: ${{ steps.build.outputs.build-output }}
           if-no-files-found: error
