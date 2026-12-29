@@ -9,21 +9,32 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract project
-              - name: Fix Geode version
+      - name: Extract AutoLayout AI source
+        run: |
+          unzip AutoLayoutAI-source.zip -d .
+
+      - name: Verify project files
+        run: |
+          ls -la
+          ls -la AutoLayoutAI
+          test -f AutoLayoutAI/mod.json
+          test -f AutoLayoutAI/CMakeLists.txt
+          test -f AutoLayoutAI/src/main.cpp
+
+      - name: Fix Geode version
         run: |
           python3 -c "import json; p='AutoLayoutAI/mod.json'; d=json.load(open(p)); d['geode']='6.0.0'; json.dump(d,open(p,'w'),indent=2)"
 
-      - name: Build Geode mod
+      - name: Build Geode Android mod
         uses: geode-sdk/build-geode-mod@main
         with:
           target: Android64
           path: AutoLayoutAI
 
-      - name: Upload GEODE
+      - name: Upload GEODE artifact
         uses: actions/upload-artifact@v4
         with:
           name: AutoLayoutAI-Android64
