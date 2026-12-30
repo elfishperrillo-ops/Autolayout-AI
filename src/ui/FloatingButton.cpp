@@ -1,8 +1,8 @@
 #include "FloatingButton.hpp"
 #include "MainMenu.hpp"
+#include "Draw.hpp"
 
 #include <Geode/binding/PlayLayer.hpp>
-#include <Geode/ui/BasedButtonSprite.hpp>
 #include <Geode/ui/OverlayManager.hpp>
 #include <algorithm>
 
@@ -21,12 +21,33 @@ void FloatingButton::ensure() {
     overlay->addChild(button);
 }
 
+void FloatingButton::reset() {
+    auto button = static_cast<FloatingButton*>(OverlayManager::get()->getChildByID("floating-button"_spr));
+    auto size = CCDirector::get()->getWinSize();
+    Mod::get()->setSavedValue<double>("button-x", 30.0);
+    Mod::get()->setSavedValue<double>("button-y", size.height * .6);
+    if (button) button->place({30.f, size.height * .6f});
+}
+
 bool FloatingButton::init() {
     if (!CCLayer::init()) return false;
 
+    m_icon = CCNode::create();
+    auto base = ui::canvas();
+    base->drawDot({0, 0}, 23.f, ui::color({150, 90, 255}, .25f));
+    base->drawDot({0, 0}, 19.f, ui::color({190, 150, 255}));
+    base->drawDot({0, 0}, 17.f, ui::color({30, 16, 66}));
+    m_icon->addChild(base);
+    auto ring = ui::canvas();   // puntos que orbitan
+    for (int i = 0; i < 3; ++i) {
+        float const a = i * 2.0944f;
+        ring->drawDot({std::cos(a) * 21.f, std::sin(a) * 21.f}, 2.5f, ui::color({90, 230, 255}));
+    }
+    ring->runAction(CCRepeatForever::create(CCRotateBy::create(2.5f, 360.f)));
+    m_icon->addChild(ring);
     auto label = CCLabelBMFont::create("AL", "goldFont.fnt");
-    m_icon = CircleButtonSprite::create(label, CircleBaseColor::DarkPurple, CircleBaseSize::Medium);
-    m_icon->setScale(.85f);
+    label->setScale(.7f);
+    m_icon->addChild(label);
     this->addChild(m_icon);
 
     auto size = CCDirector::get()->getWinSize();
@@ -37,8 +58,8 @@ bool FloatingButton::init() {
 
     // latido suave para que se vea vivo
     m_icon->runAction(CCRepeatForever::create(CCSequence::create(
-        CCEaseSineInOut::create(CCScaleTo::create(.9f, .93f)),
-        CCEaseSineInOut::create(CCScaleTo::create(.9f, .85f)),
+        CCEaseSineInOut::create(CCScaleTo::create(.9f, 1.07f)),
+        CCEaseSineInOut::create(CCScaleTo::create(.9f, .97f)),
         nullptr
     )));
 

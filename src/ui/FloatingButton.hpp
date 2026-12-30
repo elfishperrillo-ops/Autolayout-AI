@@ -5,6 +5,7 @@
 class FloatingButton : public cocos2d::CCLayer {
 public:
     static void ensure();
+    static void reset();
 
     bool ccTouchBegan(cocos2d::CCTouch* touch, cocos2d::CCEvent*) override;
     void ccTouchMoved(cocos2d::CCTouch* touch, cocos2d::CCEvent*) override;

@@ -3,15 +3,17 @@
 #include <Geode/utils/file.hpp>
 #include <algorithm>
 #include <cmath>
+#include <set>
 
 using namespace geode::prelude;
 
 namespace {
-    constexpr size_t MAX_PIECES = 80;
+    constexpr size_t MAX_PIECES = 100;
 
     std::filesystem::path folder() {
         auto dir = Mod::get()->getSaveDir() / "styles";
         (void) file::createDirectoryAll(dir);
+        // Geode usa asp::fs::Path; se convierte por medio de texto
         return std::filesystem::path(dir.string());
     }
 
@@ -54,8 +56,8 @@ namespace {
         s.ground = color(json["ground"], s.ground);
         s.line = color(json["line"], s.line);
         s.obj = color(json["obj"], s.obj);
-        char const* names[] = {"dark", "accent", "glow"};
-        for (int i = 0; i < 3; ++i) s.channels[i] = color(json[names[i]], s.channels[i]);
+        char const* names[] = {"dark", "accent", "glow", "mid"};
+        for (int i = 0; i < al::CHANNELS; ++i) s.channels[i] = color(json[names[i]], s.channels[i]);
 
         auto const& pieces = json["pieces"];
         if (!pieces.isArray() || pieces.size() == 0) return Err("El estilo no tiene piezas");
@@ -65,15 +67,16 @@ namespace {
             piece.anchor = static_cast<al::Anchor>(static_cast<int>(number(p["anchor"], 0, 0, 4)));
             piece.id = static_cast<int>(number(p["id"], 1, 1, 4600));
             // los triggers y portales no se aceptan como decoracion
-            if ((piece.id >= 10 && piece.id <= 13) || (piece.id >= 22 && piece.id <= 34) ||
-                piece.id == 899 || piece.id == 901 || piece.id >= 1000)
-                continue;
+            static std::set<int> const blocked{10, 11, 12, 13, 22, 23, 24, 25, 26, 27, 28, 29, 30,
+                31, 32, 33, 34, 45, 46, 47, 99, 101, 111, 286, 287, 660, 745, 747, 749, 899, 901,
+                1006, 1007, 1049, 1268, 1331, 1346, 1347, 1520, 1585, 1595, 1611, 1616};
+            if (blocked.count(piece.id)) continue;
             piece.dx = number(p["dx"], 0, -600, 600);
             piece.dy = number(p["dy"], 0, -300, 900);
             piece.scale = number(p["scale"], 1, .1, 8);
             piece.rot = number(p["rot"], 0, -360, 360);
             piece.z = static_cast<int>(number(p["z"], -1, -3, 9));
-            piece.channel = static_cast<int>(number(p["channel"], 0, -1, 2));
+            piece.channel = static_cast<int>(number(p["channel"], 0, -1, al::CHANNELS - 1));
             piece.every = number(p["every"], 120, 30, 3000);
             piece.jitter = number(p["jitter"], 0, 0, 100);
             s.pieces.push_back(piece);
@@ -94,6 +97,7 @@ namespace alstore {
         json["dark"] = colorJson(s.channels[0]);
         json["accent"] = colorJson(s.channels[1]);
         json["glow"] = colorJson(s.channels[2]);
+        json["mid"] = colorJson(s.channels[3]);
         auto pieces = matjson::Value::array();
         for (auto const& p : s.pieces) {
             matjson::Value v;
@@ -123,7 +127,8 @@ namespace alstore {
         auto list = al::builtinStyles();
         auto files = file::readDirectory(folder().string());
         if (!files) return list;
-        for (auto const& entry : files.unwrap()) { std::filesystem::path path(entry.string());
+        for (auto const& entry : files.unwrap()) {
+            std::filesystem::path path(entry.string());
             if (path.extension() != ".json") continue;
             auto text = file::readString(path.string());
             if (!text) continue;

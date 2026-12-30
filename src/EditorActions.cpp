@@ -58,7 +58,8 @@ namespace aleditor {
         for (auto obj : objects(lel)) {
             if (obj->m_editorLayer == DECO_LAYER) old.push_back(obj);
             else if (isLayoutObject(obj->m_objectID))
-                layout.push_back({obj->m_objectID, obj->getPositionX(), obj->getPositionY() - EDITOR_Y});
+                layout.push_back({obj->m_objectID, obj->getPositionX(), obj->getPositionY() - EDITOR_Y,
+                    obj->getRotation()});
         }
         if (layout.empty()) return Err("No hay bloques ni picos que decorar");
 
@@ -174,7 +175,7 @@ namespace aleditor {
                 795 - static_cast<int>(i) * 30, DECO_LAYER,
                 rgb >> 16, (rgb >> 8) & 255, rgb & 255, 920 + i);
         }
-        constexpr float SIZE = 7.5f;   // un cuarto de bloque por pixel
+        constexpr float SIZE = 7.5f;   // objeto 917 = 1/16 de bloque
         for (auto const& px : pixels) {
             size_t best = 0;
             int bestDistance = 1 << 30;
@@ -184,7 +185,7 @@ namespace aleditor {
                 int const distance = dr * dr + dg * dg + db * db;
                 if (distance < bestDistance) { best = i; bestDistance = distance; }
             }
-            out += fmt::format("1,211,2,{},3,{},20,{},32,0.25,121,1,21,{},22,{};",
+            out += fmt::format("1,917,2,{},3,{},20,{},121,1,21,{},22,{};",
                 startX + px.x * SIZE, 45 + (rows - 1 - px.y) * SIZE, DECO_LAYER, 920 + best, 920 + best);
         }
         auto count = insert(lel, out);
