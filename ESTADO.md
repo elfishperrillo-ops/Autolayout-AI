@@ -1,4 +1,4 @@
-# AutoLayout AI v0.3.0
+# AutoLayout AI v0.4.0
 
 Objetivo: GD 2.2091, Geode 6.0.0, Android ARM64.
 
@@ -7,11 +7,12 @@ Objetivo: GD 2.2091, Geode 6.0.0, Android ARM64.
 - Panel principal con fondo en degradado y botón Volver
 - Ajuste de idioma (Español / English)
 - Acceso a la información y versión del mod
-- Botón GEN en el editor: generador de cube (dificultad, duración, obstáculos), regenerar y borrar
+- Botón GEN en el editor: panel tipo chat (órdenes por palabras clave, no es IA), regenerar y borrar
+- Secciones de cube y ship con portales
 - Límite de objetos configurable
 
 ## Pendiente
-- Generador: otros gamemodes, transiciones, velocidad, orbes/pads, regenerar por secciones
+- Generador: wave, ball, UFO, robot, spider; velocidad, orbes/pads, regenerar por secciones
 - Decoración automática
 - Biblioteca, creador y mezclador de estilos
 - Imagen a arte

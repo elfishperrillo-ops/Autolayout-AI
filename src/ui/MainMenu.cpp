@@ -122,8 +122,8 @@ void MainMenu::onPending(CCObject* sender) {
     if (index == 0) {
         FLAlertLayer::create(
             tr(MODULES[0].es, MODULES[0].en),
-            tr("Abre un nivel en el editor y toca <cg>GEN</c>. Por ahora solo genera cube.",
-               "Open a level in the editor and tap <cg>GEN</c>. Cube only for now."),
+            tr("Abre un nivel en el editor y toca <cg>GEN</c>. Genera cube y ship.",
+               "Open a level in the editor and tap <cg>GEN</c>. Makes cube and ship."),
             "OK"
         )->show();
         return;
