@@ -23,7 +23,7 @@ private:
     ButtonSprite* m_modeSprite = nullptr;
 
     autolayout::InsertJob m_job;
-    CCLabelBMFont* m_status = nullptr;
+    cocos2d::CCLabelBMFont* m_status = nullptr;
 
     void update(float dt) override;
     void finishJob(bool cancelled);
