@@ -1,23 +1,23 @@
 # AutoLayout AI v0.5.0
 
-Objetivo: GD 2.2091, Geode 6.0.0, Android ARM64.
+Objetivo: GD 2.2091, Geode 6, Android ARM64.
 
-## Implementado (pendiente de compilar y probar en el teléfono)
-- Botón AI en el menú principal, junto a Ajustes
-- Panel principal con fondo en degradado y botón Volver
-- Ajuste de idioma (Español / English)
-- Acceso a la información y versión del mod
-- Botón GEN en el editor: panel tipo chat (órdenes por palabras clave, no es IA), regenerar y borrar
-- Secciones de cube y ship con portales
-- Límite de objetos configurable (0 = sin límite)
-- Menús animados, inserción por tandas con progreso y cancelación
-- Cube con frases repetidas, islas y orbes; ship en túnel continuo
+## Implementado (sin compilar ni probar en el teléfono)
+- Botón flotante AL arrastrable (oculto al jugar)
+- Menú con pestañas; el color de acento sigue al estilo activo
+- Generador: 6 dificultades, 5 largos, sección de nave opcional (capa de editor 98)
+- Decoración: Infierno rojo y Hielo azul, densidad, 7 animaciones (capa 99)
+- Biblioteca: importar .json o portapapeles, guardar la selección del editor, compartir, borrar
+- Mezclador: colores de un estilo + formas de otro
+- Imagen a arte (PNG/JPG, 16 colores)
+
+Probado en PC: solo la lógica de generación y decoración (tests/core_test.cpp).
+
+## Comprobar en el juego
+- IDs de objetos usados (503 glow, 85/86 engranajes, 211 pixel) y propiedad 121 (sin colisión)
+- Que el layout generado se pueda pasar en cada dificultad
+- Animación Flota usa el grupo 990; colores usan canales 900-902 y 920-935
 
 ## Pendiente
-- Generador: wave, ball, UFO, robot, spider; velocidad, orbes/pads, regenerar por secciones
-- Decoración automática
-- Biblioteca, creador y mezclador de estilos
-- Imagen a arte
 - Administrador de versiones (viabilidad sin confirmar)
-- Calidad, optimización y activar módulos
-- Iconos personalizados y animaciones propias
+- Galería de decoraciones en línea

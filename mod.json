@@ -1,32 +1,18 @@
 {
   "geode": "6.0.0",
-  "gd": {
-    "android": "2.2091"
-  },
+  "gd": { "android": "2.2091" },
   "id": "autolayout.ai",
   "name": "AutoLayout AI",
   "version": "v0.5.0",
   "developer": "AutoLayout AI Project",
-  "description": "Herramientas de creación asistida para el editor (en desarrollo).",
-  "tags": [
-    "utility",
-    "editor"
-  ],
+  "description": "Generador de layouts y decoración para el editor.",
+  "tags": ["utility", "editor"],
   "settings": {
     "language": {
       "type": "string",
       "name": "Idioma / Language",
       "default": "Español",
-      "one-of": [
-        "Español",
-        "English"
-      ]
-    },
-    "object-limit": {
-      "type": "int",
-      "name": "Límite de objetos (0 = sin límite)",
-      "default": 5000,
-      "min": 0
+      "one-of": ["Español", "English"]
     }
   }
 }
