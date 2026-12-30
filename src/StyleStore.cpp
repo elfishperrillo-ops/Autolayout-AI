@@ -12,7 +12,7 @@ namespace {
     std::filesystem::path folder() {
         auto dir = Mod::get()->getSaveDir() / "styles";
         (void) file::createDirectoryAll(dir);
-        return dir;
+        return std::filesystem::path(dir.string());
     }
 
     // Nombre de archivo seguro a partir del nombre del estilo
@@ -121,11 +121,11 @@ namespace alstore {
 
     std::vector<al::Style> all() {
         auto list = al::builtinStyles();
-        auto files = file::readDirectory(folder());
+        auto files = file::readDirectory(folder().string());
         if (!files) return list;
-        for (auto const& path : files.unwrap()) {
+        for (auto const& entry : files.unwrap()) { std::filesystem::path path(entry.string());
             if (path.extension() != ".json") continue;
-            auto text = file::readString(path);
+            auto text = file::readString(path.string());
             if (!text) continue;
             auto style = parse(text.unwrap());
             if (style) list.push_back(style.unwrap());
@@ -147,7 +147,7 @@ namespace alstore {
 
     Result<> save(al::Style const& style) {
         if (isBuiltin(style.name)) return Err("Ese nombre ya lo usa un estilo del mod");
-        if (!file::writeString(pathFor(style.name), toJson(style)))
+        if (!file::writeString(pathFor(style.name).string(), toJson(style)))
             return Err("No se pudo guardar el archivo");
         return Ok();
     }

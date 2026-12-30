@@ -51,7 +51,7 @@ namespace {
             [done = std::move(done)](file::PickResult result) mutable {
                 if (!result) return;
                 auto path = result.unwrap();
-                if (path) done(*path);
+                if (path) done(std::filesystem::path(path->string()));
             }
         );
     }
@@ -378,7 +378,7 @@ void MainMenu::onImportFile(CCObject*) {
     pickFile("Estilo AutoLayout", {"*.json"}, [self = Ref(this)](std::filesystem::path path) {
         std::error_code ec;
         if (std::filesystem::file_size(path, ec) > 200000 || ec) return notify("Archivo no valido", false);
-        auto content = file::readString(path);
+        auto content = file::readString(path.string());
         if (!content) return notify("No se pudo leer el archivo", false);
         auto name = alstore::importJson(content.unwrap());
         if (!name) return notify(name.unwrapErr(), false);
