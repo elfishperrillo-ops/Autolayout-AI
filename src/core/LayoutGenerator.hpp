@@ -1,0 +1,33 @@
+#pragma once
+
+#include <cstdint>
+#include <vector>
+
+// Lógica pura, sin Geode: se puede probar fuera del juego.
+namespace autolayout {
+    constexpr int BLOCK_ID = 1;
+    constexpr int SPIKE_ID = 8;
+    constexpr float CELL = 30.f;
+    constexpr float SPEED_1X = 311.58f; // unidades por segundo (aprox.)
+
+    struct Item {
+        int id;
+        int column;
+        int row; // 0 = sobre el suelo
+    };
+
+    struct Options {
+        int difficulty = 1;      // 0 fácil, 1 normal, 2 difícil
+        int density = 1;         // 0 pocos, 1 normal, 2 muchos
+        int seconds = 30;
+        int maxObjects = 1000;
+        std::uint32_t seed = 1;
+    };
+
+    struct Layout {
+        std::vector<Item> items;
+        bool truncated = false;  // se alcanzó el límite de objetos
+    };
+
+    Layout generateCube(Options const& options);
+}

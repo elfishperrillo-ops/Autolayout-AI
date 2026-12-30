@@ -1,0 +1,33 @@
+{
+  "geode": "6.0.0",
+  "gd": {
+    "android": "2.2091"
+  },
+  "id": "autolayout.ai",
+  "name": "AutoLayout AI",
+  "version": "v0.3.0",
+  "developer": "AutoLayout AI Project",
+  "description": "Herramientas de creación asistida para el editor (en desarrollo).",
+  "tags": [
+    "utility",
+    "editor"
+  ],
+  "settings": {
+    "language": {
+      "type": "string",
+      "name": "Idioma / Language",
+      "default": "Español",
+      "one-of": [
+        "Español",
+        "English"
+      ]
+    },
+    "max-objects": {
+      "type": "int",
+      "name": "Límite de objetos / Object limit",
+      "default": 1000,
+      "min": 50,
+      "max": 5000
+    }
+  }
+}
