@@ -5,7 +5,7 @@
   },
   "id": "autolayout.ai",
   "name": "AutoLayout AI",
-  "version": "v0.4.0",
+  "version": "v0.5.0",
   "developer": "AutoLayout AI Project",
   "description": "Herramientas de creación asistida para el editor (en desarrollo).",
   "tags": [
@@ -22,12 +22,11 @@
         "English"
       ]
     },
-    "max-objects": {
+    "object-limit": {
       "type": "int",
-      "name": "Límite de objetos / Object limit",
-      "default": 1000,
-      "min": 50,
-      "max": 5000
+      "name": "Límite de objetos (0 = sin límite)",
+      "default": 5000,
+      "min": 0
     }
   }
 }

@@ -22,8 +22,13 @@ private:
     cocos2d::CCNode* m_chat = nullptr;
     ButtonSprite* m_modeSprite = nullptr;
 
+    autolayout::InsertJob m_job;
+    CCLabelBMFont* m_status = nullptr;
+
+    void update(float dt) override;
+    void finishJob(bool cancelled);
     void say(std::string const& text, bool fromUser = false);
-    void refreshChat();
+    void refreshChat(bool animate = false);
     void refreshMode();
     void generate();
     void onSend(cocos2d::CCObject*);

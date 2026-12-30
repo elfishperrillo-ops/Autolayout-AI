@@ -30,15 +30,16 @@ namespace autolayout {
             else if (is({"ship", "nave"})) ship = true;
             else if (is({"borra", "borrar", "delete"})) command.remove = true;
             else if (is({"regenera", "regenerar", "otro", "regenerate"})) command.regenerate = true;
+            else if (is({"cancela", "cancelar", "cancel"})) command.cancel = true;
             else if (is({"genera", "generar", "crea", "crear", "layout", "generate"})) {}
             else if (is({"wave", "ball", "bola", "ufo", "robot", "spider", "arana", "swing"})) command.unsupported = true;
             else if (std::isdigit(static_cast<unsigned char>(word[0]))) {
                 int value = 0;
                 for (char c : word) {
-                    if (!std::isdigit(static_cast<unsigned char>(c)) || value > 1000) break;
+                    if (!std::isdigit(static_cast<unsigned char>(c)) || value > 100000) break;
                     value = value * 10 + (c - '0');
                 }
-                command.seconds = std::clamp(value, 10, 120);
+                command.seconds = std::clamp(value, 10, 3600);
             }
             else continue;
             command.understood = true;

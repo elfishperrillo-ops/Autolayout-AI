@@ -1,4 +1,5 @@
 #include "MainMenu.hpp"
+#include "Effects.hpp"
 
 #include <Geode/ui/GeodeUI.hpp>
 
@@ -56,6 +57,7 @@ bool MainMenu::init() {
     gradient->setPosition({8.f, 8.f});
     m_mainLayer->addChild(gradient, 0);
     m_title->setZOrder(5);
+    effects::particles(m_mainLayer, width, height, 1);
     m_buttonMenu->setZOrder(10);
 
     auto menu = CCMenu::create();
@@ -113,6 +115,8 @@ void MainMenu::addButton(
     button->setTag(tag);
     button->setPosition(position);
     menu->addChild(button);
+    // Cada botón aparece un poco después que el anterior
+    effects::popIn(button, .05f * menu->getChildrenCount());
 }
 
 void MainMenu::onPending(CCObject* sender) {

@@ -8,6 +8,7 @@ namespace autolayout {
         bool understood = false;
         bool remove = false;
         bool regenerate = false;
+        bool cancel = false;
         bool unsupported = false; // pidió algo que aún no existe
         int difficulty = -1;      // -1 = sin cambios
         int density = -1;
