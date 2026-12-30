@@ -8,8 +8,6 @@
 #include <algorithm>
 #include <cmath>
 #include <ctime>
-#include <map>
-#include <set>
 
 using namespace geode::prelude;
 
@@ -120,76 +118,55 @@ namespace aleditor {
         return Ok(fmt::format("Guardado como {}", style.name));
     }
 
-    Result<std::string> imageToArt(std::filesystem::path const& path, int width) {
+    // Pone el dibujo en el centro de lo que se esta viendo en el editor
+    Result<std::string> placeArt(std::vector<al::Raster> const& frames, float fps) {
         auto lel = LevelEditorLayer::get();
         if (!lel) return Err(NO_EDITOR);
+        if (frames.empty() || frames.front().blank()) return Err("No hay nada que colocar");
 
-        auto ext = utils::string::toLower(path.extension().string());
-        if (ext != ".png" && ext != ".jpg" && ext != ".jpeg") return Err("Usa una imagen PNG o JPG");
+        size_t pieces = 0;
+        for (auto const& f : frames) pieces += al::countPieces(f);
+        if (pieces > MAX_OBJECTS)
+            return Err(fmt::format("Son {} objetos (maximo {}). Baja el detalle", pieces, MAX_OBJECTS));
 
-        auto image = new CCImage();
-        auto format = ext == ".png" ? CCImage::kFmtPng : CCImage::kFmtJpg;
-        if (!image->initWithImageFile(path.string().c_str(), format)) {
-            image->release();
-            return Err("No se pudo leer la imagen");
+        auto layer = lel->m_objectLayer;
+        auto win = CCDirector::get()->getWinSize();
+        float const zoom = layer->getScale() > 0 ? layer->getScale() : 1.f;
+        float const cx = (win.width / 2.f - layer->getPositionX()) / zoom;
+        float const cy = (win.height / 2.f - layer->getPositionY()) / zoom - EDITOR_Y;
+
+        al::Placement place;
+        place.layer = ART_LAYER;
+        place.fps = fps;
+        place.x = std::max(15.f, std::round((cx - frames.front().w * 3.75f) / 15.f) * 15.f);
+        place.y = std::max(0.f, std::round((cy - frames.front().h * 3.75f) / 15.f) * 15.f);
+        if (frames.size() > 1) {
+            // cada animacion usa sus propios grupos
+            int next = static_cast<int>(Mod::get()->getSavedValue<int64_t>("next-group", 9000));
+            if (next < 9000 || next + static_cast<int>(frames.size()) > 9900) next = 9000;
+            place.firstGroup = next;
+            Mod::get()->setSavedValue<int64_t>("next-group", next + static_cast<int64_t>(frames.size()));
         }
-
-        int const w = image->getWidth(), h = image->getHeight();
-        int const step = image->hasAlpha() ? 4 : 3;
-        auto const data = image->getData();
-        if (!data || w <= 0 || h <= 0) {
-            image->release();
-            return Err("Imagen vacia");
-        }
-        int const cols = std::min(width, w);
-        int const rows = std::clamp(cols * h / w, 1, 96);
-
-        // Reducir a pocos tonos y quedarse con los 16 mas usados
-        struct Pixel { int x, y, r, g, b; };
-        std::vector<Pixel> pixels;
-        std::map<int, int> histogram;
-        for (int y = 0; y < rows; ++y) {
-            for (int x = 0; x < cols; ++x) {
-                auto p = data + (static_cast<size_t>(y * h / rows) * w + x * w / cols) * step;
-                if (step == 4 && p[3] < 128) continue;
-                Pixel px{x, y, p[0] / 64 * 64 + 32, p[1] / 64 * 64 + 32, p[2] / 64 * 64 + 32};
-                pixels.push_back(px);
-                ++histogram[px.r << 16 | px.g << 8 | px.b];
-            }
-        }
-        image->release();
-        if (pixels.empty()) return Err("La imagen es totalmente transparente");
-
-        std::vector<std::pair<int, int>> ranked;
-        for (auto const& [rgb, n] : histogram) ranked.push_back({n, rgb});
-        std::sort(ranked.rbegin(), ranked.rend());
-        if (ranked.size() > 16) ranked.resize(16);
-
-        float startX = 465;
-        for (auto obj : objects(lel)) startX = std::max(startX, obj->getPositionX() + 300);
-
-        std::string out;
-        for (size_t i = 0; i < ranked.size(); ++i) {
-            int const rgb = ranked[i].second;
-            out += fmt::format("1,899,2,0,3,{},20,{},7,{},8,{},9,{},10,0,23,{},35,1;",
-                795 - static_cast<int>(i) * 30, DECO_LAYER,
-                rgb >> 16, (rgb >> 8) & 255, rgb & 255, 920 + i);
-        }
-        constexpr float SIZE = 7.5f;   // objeto 917 = 1/16 de bloque
-        for (auto const& px : pixels) {
-            size_t best = 0;
-            int bestDistance = 1 << 30;
-            for (size_t i = 0; i < ranked.size(); ++i) {
-                int const c = ranked[i].second;
-                int const dr = px.r - (c >> 16), dg = px.g - ((c >> 8) & 255), db = px.b - (c & 255);
-                int const distance = dr * dr + dg * dg + db * db;
-                if (distance < bestDistance) { best = i; bestDistance = distance; }
-            }
-            out += fmt::format("1,917,2,{},3,{},20,{},121,1,21,{},22,{};",
-                startX + px.x * SIZE, 45 + (rows - 1 - px.y) * SIZE, DECO_LAYER, 920 + best, 920 + best);
-        }
-        auto count = insert(lel, out);
+        auto count = insert(lel, al::artString(frames, place));
         if (!count) return Err("El editor no acepto los objetos");
-        return Ok(fmt::format("Arte creado: {}x{} pixeles", cols, rows));
+        return Ok(fmt::format("Listo: {} objetos{}", count, frames.size() > 1 ? " (animado)" : ""));
+    }
+
+    Result<std::string> addEffects(al::EffectOptions options) {
+        auto lel = LevelEditorLayer::get();
+        if (!lel) return Err(NO_EDITOR);
+        std::vector<GameObject*> old;
+        float last = 0;
+        for (auto obj : objects(lel)) {
+            if (obj->m_editorLayer == EFFECT_LAYER) old.push_back(obj);
+            else last = std::max(last, obj->getPositionX());
+        }
+        for (auto obj : old) lel->removeObject(obj, true);
+        options.layer = EFFECT_LAYER;
+        options.startX = 0;
+        options.endX = std::max(3000.f, last);
+        auto count = insert(lel, al::effectString(options));
+        if (!count) return Err("El editor no acepto los triggers");
+        return Ok(fmt::format("Efectos puestos: {} objetos", count));
     }
 }

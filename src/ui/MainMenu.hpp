@@ -2,7 +2,9 @@
 
 #include <Geode/Geode.hpp>
 #include <Geode/ui/Popup.hpp>
+#include <Geode/ui/TextInput.hpp>
 #include <filesystem>
+#include "../core/Art.hpp"
 #include "../core/Core.hpp"
 
 class MainMenu : public geode::Popup {
@@ -11,11 +13,17 @@ public:
     static bool isOpen();
     ~MainMenu() override;
 
+    // dibujar con el dedo sobre el lienzo
+    bool ccTouchBegan(cocos2d::CCTouch* touch, cocos2d::CCEvent* event) override;
+    void ccTouchMoved(cocos2d::CCTouch* touch, cocos2d::CCEvent* event) override;
+    void ccTouchEnded(cocos2d::CCTouch* touch, cocos2d::CCEvent* event) override;
+
 protected:
     bool init() override;
 
 private:
-    enum Tab { Layout, Deco, Library, Mixer, Image, Settings, TabCount };
+    enum Tab { Design, Draw, Art, Text, Solid, Effects, Settings, TabCount };
+    enum Sub { Layout, Deco, Library, Mixer, SubCount };
 
     void rebuild(bool animate);
     void buildChrome(bool animate);
@@ -23,37 +31,43 @@ private:
     void buildDeco();
     void buildLibrary();
     void buildMixer();
-    void buildImage();
+    void buildDraw();
+    void buildArt();
+    void buildText();
+    void buildSolid();
+    void buildEffects();
     void buildSettings();
 
     void add(cocos2d::CCNode* node, cocos2d::CCPoint position, int z);
-    void card(cocos2d::CCPoint center, cocos2d::CCSize size, float radius);
     void text(char const* value, cocos2d::CCPoint pos, float scale, cocos2d::ccColor3B color = {255, 255, 255},
-              float maxWidth = 300.f, char const* font = "bigFont.fnt");
+              float maxWidth = 400.f);
     CCMenuItemSpriteExtra* press(cocos2d::CCNode* face, cocos2d::CCPoint center,
                                  cocos2d::SEL_MenuHandler callback, int tag);
-    void chip(char const* label, cocos2d::CCPoint center, cocos2d::CCSize size, bool selected,
+    void chip(std::string const& label, cocos2d::CCPoint center, cocos2d::CCSize size, bool selected,
               cocos2d::SEL_MenuHandler callback, int tag);
-    void primary(char const* label, cocos2d::CCPoint center, cocos2d::CCSize size,
-                 cocos2d::SEL_MenuHandler callback);
     void toggle(char const* label, cocos2d::CCPoint center, float width, bool on,
                 cocos2d::SEL_MenuHandler callback);
-    void bar(char const* title, std::vector<char const*> const& names, int value, float y,
-             cocos2d::SEL_MenuHandler callback);
+    void segments(char const* title, std::vector<char const*> const& names, int value, cocos2d::CCPoint center,
+                  float width, cocos2d::SEL_MenuHandler callback);
+    void swatch(int colorIndex, cocos2d::CCPoint center, float size, bool selected,
+                cocos2d::SEL_MenuHandler callback);
     void preview(al::Style const& style, cocos2d::CCPoint center, cocos2d::CCSize size);
+    void artBox(cocos2d::CCPoint center, cocos2d::CCSize size);   // caja donde se ve el arte
+    void showRaster(al::Raster const& raster);
+    void refreshArt();          // recalcula los cuadros de la pestana actual
+    void tick(float);           // anima la vista previa
+    bool paint(cocos2d::CCTouch* touch, bool start);
     void report(geode::Result<std::string> const& result);
+    void loadImage(std::filesystem::path const& path);
 
     void onTab(cocos2d::CCObject* sender);
+    void onSub(cocos2d::CCObject* sender);
     void onDifficulty(cocos2d::CCObject* sender);
     void onLength(cocos2d::CCObject* sender);
     void onAnimation(cocos2d::CCObject* sender);
     void onDensity(cocos2d::CCObject* sender);
     void onShip(cocos2d::CCObject*);
     void onUfo(cocos2d::CCObject*);
-    void onLimit(cocos2d::CCObject* sender);
-    void onGlow(cocos2d::CCObject*);
-    void onMenuAnim(cocos2d::CCObject*);
-    void onResetButton(cocos2d::CCObject*);
     void onGenerate(cocos2d::CCObject*);
     void onRemoveLayout(cocos2d::CCObject*);
     void onDecorate(cocos2d::CCObject*);
@@ -67,15 +81,52 @@ private:
     void onDelete(cocos2d::CCObject*);
     void onMixStep(cocos2d::CCObject* sender);
     void onMixSave(cocos2d::CCObject*);
-    void onImageWidth(cocos2d::CCObject* sender);
+    void onTool(cocos2d::CCObject* sender);
+    void onBrush(cocos2d::CCObject* sender);
+    void onColor(cocos2d::CCObject* sender);
+    void onPaintAll(cocos2d::CCObject*);
+    void onUndo(cocos2d::CCObject*);
+    void onClear(cocos2d::CCObject*);
     void onPickImage(cocos2d::CCObject*);
+    void onImageMode(cocos2d::CCObject* sender);
+    void onImageDetail(cocos2d::CCObject* sender);
+    void onRotate(cocos2d::CCObject*);
+    void onMirror(cocos2d::CCObject*);
+    void onFps(cocos2d::CCObject* sender);
+    void onBold(cocos2d::CCObject*);
+    void onItalic(cocos2d::CCObject*);
+    void onTextSize(cocos2d::CCObject* sender);
+    void onShape(cocos2d::CCObject* sender);
+    void onHue(cocos2d::CCObject* sender);
+    void onSolidSize(cocos2d::CCObject* sender);
+    void onPlace(cocos2d::CCObject*);
+    void onRemoveArt(cocos2d::CCObject*);
+    void onPreset(cocos2d::CCObject* sender);
+    void onBpm(cocos2d::CCObject* sender);
+    void onPower(cocos2d::CCObject* sender);
+    void onApplyEffects(cocos2d::CCObject*);
+    void onRemoveEffects(cocos2d::CCObject*);
+    void onLimit(cocos2d::CCObject* sender);
+    void onGlow(cocos2d::CCObject*);
+    void onMenuAnim(cocos2d::CCObject*);
+    void onResetButton(cocos2d::CCObject*);
     void onGeodeSettings(cocos2d::CCObject*);
     void onInfo(cocos2d::CCObject*);
 
     std::vector<cocos2d::CCNode*> m_content;  // se borran al cambiar de pestana
-    int m_tab = Layout;
-    int m_lastTab = Layout;
+    int m_tab = Design;
+    int m_lastTab = Design;
     int m_page = 0;
     int m_mixColors = 0;
     int m_mixPieces = 1;
+
+    std::vector<al::Raster> m_frames;          // lo que se ve y se coloca
+    size_t m_frame = 0;
+    cocos2d::CCDrawNode* m_artNode = nullptr;
+    cocos2d::CCLabelBMFont* m_info = nullptr;
+    cocos2d::CCRect m_artRect;                 // en coordenadas de m_mainLayer
+    cocos2d::CCPoint m_artOrigin;
+    float m_artCell = 1.f;
+    int m_lastX = 0, m_lastY = 0;
+    bool m_painting = false;
 };
