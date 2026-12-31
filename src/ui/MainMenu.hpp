@@ -12,6 +12,7 @@ public:
     static MainMenu* create();
     static bool isOpen();
     ~MainMenu() override;
+    void show() override;
 
     // dibujar con el dedo sobre el lienzo
     bool ccTouchBegan(cocos2d::CCTouch* touch, cocos2d::CCEvent* event) override;
@@ -52,10 +53,14 @@ private:
     void swatch(int colorIndex, cocos2d::CCPoint center, float size, bool selected,
                 cocos2d::SEL_MenuHandler callback);
     void preview(al::Style const& style, cocos2d::CCPoint center, cocos2d::CCSize size);
-    void artBox(cocos2d::CCPoint center, cocos2d::CCSize size);   // caja donde se ve el arte
+    void artBox(cocos2d::CCPoint center, cocos2d::CCSize size, bool grid = false);  // caja del arte
     void showRaster(al::Raster const& raster);
-    void refreshArt();          // recalcula los cuadros de la pestana actual
+    void refreshArt(bool reveal = true);  // recalcula los cuadros de la pestana actual
     void tick(float);           // anima la vista previa
+    void frame(float delta);    // luces del borde y aparicion del dibujo
+    void buildBackdrop();
+    void burst(cocos2d::CCPoint position);
+    void onFont(cocos2d::CCObject* sender);
     bool paint(cocos2d::CCTouch* touch, bool start);
     void report(geode::Result<std::string> const& result);
     void loadImage(std::filesystem::path const& path);
@@ -129,4 +134,9 @@ private:
     float m_artCell = 1.f;
     int m_lastX = 0, m_lastY = 0;
     bool m_painting = false;
+    bool m_grid = false;
+    float m_reveal = 1.f;
+    float m_time = 0.f;
+    int m_slide = 0;                            // direccion de la transicion
+    cocos2d::CCDrawNode* m_border = nullptr;    // cometas del borde
 };

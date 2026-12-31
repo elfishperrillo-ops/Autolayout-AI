@@ -6,10 +6,14 @@
 
 namespace al {
 
-// Paleta fija de 64 colores (4 niveles por canal). Cada color usa siempre el mismo
-// canal de GD (920 + indice), asi un arte nuevo no repinta los anteriores.
+// Paleta fija: 64 colores (4 niveles por canal) + 6 rampas de 8 tonos para sombrear.
+// Cada color usa siempre el mismo canal de GD, asi un arte nuevo no repinta los anteriores.
 constexpr int PALETTE = 64;
-constexpr int FIRST_ART_CHANNEL = 920;
+constexpr int RAMP = 8;
+constexpr int HUES = 6;
+constexpr int COLORS = PALETTE + HUES * RAMP;
+constexpr int FIRST_ART_CHANNEL = 780;
+constexpr int rampColor(int hue, int shade) { return PALETTE + hue * RAMP + shade; }
 constexpr int EMPTY = -1;
 
 struct Color8 { int r, g, b; };
@@ -35,11 +39,11 @@ void removeBackground(Raster&);
 Raster sketch(Raster const&);
 Raster rotate90(Raster const&);
 Raster mirror(Raster const&);
-Raster textRaster(std::string const& text, bool bold, bool italic, int scale, int color);
+enum class Font { Pixel, Round, Block, Digital, Outline, Depth, Neon, Fire, Chrome, Dots, Count };
+Raster textRaster(std::string const& text, bool bold, bool italic, int scale, int color, Font font = Font::Pixel);
 
-enum class Shape { Cube, Pyramid, Sphere, Diamond, Count };
+enum class Shape { Cube, Pyramid, Sphere, Diamond, Gem, Star, Torus, Count };
 std::vector<Raster> render3D(Shape, int hue, int size, int frames);  // giro completo en bucle
-constexpr int HUES = 6;
 
 struct Frame { std::vector<uint8_t> rgba; };
 struct Gif { int w = 0, h = 0; std::vector<Frame> frames; };

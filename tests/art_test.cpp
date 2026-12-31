@@ -36,6 +36,12 @@ int main(int argc, char** argv) {
     assert(!text.blank() && text.h == 14);
     assert(textRaster("", false, false, 1, 1).blank());
 
+    for (int f = 0; f < int(Font::Count); ++f)
+        for (int scale = 1; scale <= 4; ++scale) {
+            assert(!textRaster("AZ09!?.,-:", false, false, scale, 11, Font(f)).blank());
+            assert(!textRaster("WWWWWWWWWWWWWWWW", true, true, scale, 63, Font(f)).blank());
+        }
+
     std::vector<Raster> shapes{text};
     for (int s = 0; s < int(Shape::Count); ++s) {
         auto frames = render3D(Shape(s), s, 40, 8);

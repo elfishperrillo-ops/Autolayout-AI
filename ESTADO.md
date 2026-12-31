@@ -1,4 +1,4 @@
-# AutoLayout AI v0.7.0
+# AutoLayout AI v0.8.0
 
 Objetivo: GD 2.2091, Geode 6.0.0, Android ARM64.
 
@@ -10,6 +10,13 @@ Objetivo: GD 2.2091, Geode 6.0.0, Android ARM64.
 - Objetos 3D: cubo, pirámide, esfera, diamante, con giro animado
 - Efectos con triggers: Épico, Neón, Confeti, Calma, según BPM e intensidad
 - Arte en la capa 97 (centro de la pantalla del editor), efectos en la capa 96
+
+## Etapa 7
+- Preview: bloques con relieve, sombra y resplandor, fondo con estrellas, animación de escaneo
+- 3D: sombreado de 8 tonos, aristas luminosas; figuras nuevas: gema, estrella, dona
+- Texto: 10 tipos de letra (Pixel, Redonda, Bloque, Digital, Contorno, 3D, Neón, Fuego, Cromo, Puntos)
+- Menú: iconos en pestañas, apertura elástica, fondo animado, cometas en el borde, chispas, transiciones
+- Los canales de color del arte ahora son 780-891
 
 ## Comprobado fuera del juego
 Pruebas de la lógica (core_test, art_test) y revisión de sintaxis contra los headers de Geode 6.0.0.
