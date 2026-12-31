@@ -1,5 +1,6 @@
 #include "MainMenu.hpp"
 #include "Draw.hpp"
+#include "ScenePreview.hpp"
 #include "FloatingButton.hpp"
 #include "../EditorActions.hpp"
 #include "../StyleStore.hpp"
@@ -16,6 +17,8 @@
 #include <memory>
 
 using namespace geode::prelude;
+
+#define AL_REFRESH() Loader::get()->queueInMainThread([self = Ref(this)] { self->rebuild(false); })
 
 namespace {
     constexpr float W = 552.f;
@@ -286,6 +289,7 @@ void MainMenu::burst(CCPoint position) {
 void MainMenu::frame(float delta) {
     m_time += delta;
     this->drawStage();
+    this->drawSparks();
     if (m_demo && !s_work.layout.path.empty()) {
         if (menuAnimations()) m_demoX += std::min(delta, .1f) * 311.58f;
         this->drawDemo();
@@ -425,6 +429,22 @@ void MainMenu::swatch(int index, CCPoint center, float size, bool selected, SEL_
 void MainMenu::preview(al::Style const& s, CCPoint center, CCSize size) {
     auto rgb = [](al::Rgb c) { return ccc3(c.r, c.g, c.b); };
     float const w = size.width, h = size.height;
+    if (s.scene > 0) {   // escenarios: se dibujan los objetos de verdad
+        auto scene = CCNode::create();
+        scene->setContentSize(size);
+        scene->setAnchorPoint({.5f, .5f});
+        scene->addChild(ui::scenePreview(s, size, saved("density", 1, 2) + 1));
+        auto edge = ui::canvas();
+        ui::rounded(edge, 0.f, 0.f, w, h, 1.f, ui::color({0, 0, 0}, 0.f), 1.f, ui::color(this->accent(), .9f));
+        ui::rounded(edge, 4.f, h - 19.f, std::min(w * .45f, 150.f), 15.f, 6.f, ui::color({0, 0, 0}, .65f));
+        scene->addChild(edge, 1);
+        auto name = label(s.name.c_str(), .55f, std::min(w * .45f, 150.f) - 10.f, {255, 255, 255});
+        name->setPosition({4.f + std::min(w * .45f, 150.f) / 2.f, h - 11.5f});
+        scene->addChild(name, 2);
+        this->add(scene, center, 4);
+        this->sceneSparks(center, size, s);
+        return;
+    }
     auto node = ui::box(size, 9.f, ui::color(rgb(s.bg)));
     auto d = ui::canvas();
     for (int i = 0; i < 8; ++i) {
@@ -462,6 +482,62 @@ void MainMenu::preview(al::Style const& s, CCPoint center, CCSize size) {
     name->setPosition({w * .34f, h - 22.f});
     node->addChild(name, 2);
     this->add(node, center, 4);
+}
+
+// Tarjeta tocable con la miniatura de un escenario (style nulo = estilos clasicos)
+void MainMenu::sceneCard(al::Style const* style, char const* name, CCPoint center, bool selected,
+                         SEL_MenuHandler callback, int tag) {
+    CCSize const size = {80.f, 34.f};
+    auto face = CCNode::create();
+    face->setContentSize(size);
+    face->setAnchorPoint({.5f, .5f});
+    if (style) face->addChild(ui::scenePreview(*style, size, 1));
+    else {
+        auto d = ui::canvas();
+        ccColor3B const colors[] = {{200, 30, 30}, {40, 170, 255}, {60, 255, 140}};
+        for (int i = 0; i < 3; ++i)
+            ui::rounded(d, i * size.width / 3.f, 0.f, size.width / 3.f, size.height, 1.f, ui::color(colors[i], .55f));
+        face->addChild(d);
+    }
+    auto top = ui::canvas();
+    ui::rounded(top, 0.f, 0.f, size.width, 12.f, 1.f, ui::color({0, 0, 0}, .72f));
+    ui::rounded(top, 0.f, 0.f, size.width, size.height, 1.f, ui::color({0, 0, 0}, selected ? 0.f : .18f),
+                selected ? 1.6f : .5f, ui::color({255, 255, 255}, selected ? 1.f : .35f));
+    face->addChild(top, 1);
+    auto title = label(name, .42f, size.width - 6.f, {255, 255, 255});
+    title->setPosition({size.width / 2.f, 6.f});
+    face->addChild(title, 2);
+    if (selected && menuAnimations())
+        face->runAction(CCRepeatForever::create(CCSequence::create(
+            CCEaseSineInOut::create(CCScaleTo::create(.7f, 1.06f)),
+            CCEaseSineInOut::create(CCScaleTo::create(.7f, 1.f)), nullptr)));
+    this->press(face, center, callback, tag);
+}
+
+void MainMenu::sceneSparks(CCPoint center, CCSize size, al::Style const& style) {
+    m_sparkRect = {center.x + m_offset.x - size.width / 2.f, center.y + m_offset.y - size.height / 2.f,
+                   size.width, size.height};
+    auto const tone = style.channels[al::GLOW];
+    m_sparkColor = ccc3(tone.r, tone.g, tone.b);
+    m_sparks = ui::canvas();
+    this->add(m_sparks, {-m_offset.x, -m_offset.y}, 7);
+    this->drawSparks();
+}
+
+void MainMenu::drawSparks() {
+    if (!m_sparks) return;
+    m_sparks->clear();
+    if (!menuAnimations()) return;
+    auto const& box = m_sparkRect;
+    for (int i = 0; i < 22; ++i) {
+        float const speed = 9.f + (i * 7) % 17;
+        float const x = box.origin.x + 4.f + std::fmod(i * 61.f + m_time * speed, box.size.width - 8.f);
+        float const y = box.origin.y + 5.f + (i * 29) % static_cast<int>(box.size.height - 28.f) +
+                        std::sin(m_time * 1.7f + i) * 3.f;
+        float const twinkle = .35f + .5f * std::abs(std::sin(m_time * 2.f + i * 1.3f));
+        m_sparks->drawDot({x, y}, .5f + (i % 3) * .35f,
+                          ui::color(i % 3 ? m_sparkColor : ccc3(255, 255, 255), twinkle));
+    }
 }
 
 // ---------- lienzo y vista previa del arte ----------
@@ -816,6 +892,7 @@ void MainMenu::rebuild(bool animate) {
     m_artNode = nullptr;
     m_stage = nullptr;
     m_demo = nullptr;
+    m_sparks = nullptr;
     m_info = nullptr;
     m_frames.clear();
     if (!menuAnimations()) animate = false;
@@ -851,7 +928,7 @@ void MainMenu::rebuild(bool animate) {
     CCPoint const from = m_slide == 0 ? ccp(0.f, -22.f) : ccp(0.f, m_slide * -45.f);
     for (size_t i = before; i < m_content.size(); ++i) {
         auto node = m_content[i];
-        if (node == m_artNode || node == m_stage || node == m_demo) continue;
+        if (node == m_artNode || node == m_stage || node == m_demo || node == m_sparks) continue;
         auto const target = node->getPosition();
         node->setPosition(target + from);
         float const delay = std::min(.22f, (i - before) * .008f);
@@ -998,15 +1075,47 @@ void MainMenu::buildLayout() {
 }
 
 void MainMenu::buildDeco() {
-    this->preview(alstore::active(), {CX, 176.f}, {420.f, 92.f});
-    this->segments(tr("Animacion", "Animation"),
-                   {tr("Nada", "None"), "Fade", tr("Sube", "Up"), tr("Baja", "Down"), tr("Crece", "Grow"),
+    auto const active = alstore::active();
+    this->preview(active, {CX, 181.f}, {420.f, 92.f});
+
+    // galeria: los cuatro escenarios y el acceso a los estilos clasicos
+    char const* names[] = {tr("Cristal", "Crystal"), tr("Maquina", "Machine"), tr("Espinas", "Thorns"),
+                           tr("Abismo", "Abyss")};
+    auto const builtin = al::builtinStyles();
+    for (int i = 0; i < 4; ++i)
+        for (auto const& style : builtin)
+            if (style.scene == i + 1) {
+                this->sceneCard(&style, names[i], {CX - 170.f + i * 85.f, 112.f}, active.name == style.name,
+                                menu_selector(MainMenu::onScene), style.scene);
+                break;
+            }
+    this->sceneCard(nullptr, tr("Mas estilos", "More styles"), {CX + 170.f, 112.f}, active.scene == 0,
+                    menu_selector(MainMenu::onClassics), 0);
+
+    this->segments(nullptr,
+                   {tr("Quieto", "Still"), "Fade", tr("Sube", "Up"), tr("Baja", "Down"), tr("Crece", "Grow"),
                     tr("Pulso", "Pulse"), tr("Flota", "Float")},
-                   saved("animation", 0, 6), {CX, 108.f}, 420.f, menu_selector(MainMenu::onAnimation));
-    this->segments(tr("Densidad del fondo", "Background density"), {tr("Ligera", "Light"), "Normal", tr("Brutal", "Max")},
-                   saved("density", 1, 2), {CX, 68.f}, 420.f, menu_selector(MainMenu::onDensity));
-    this->chip(tr("Decorar", "Decorate"), {CX - 62.f, 34.f}, {270.f, 32.f}, true, menu_selector(MainMenu::onDecorate), 0);
-    this->chip(tr("Quitar", "Remove"), {CX + 147.f, 34.f}, {130.f, 32.f}, false, menu_selector(MainMenu::onRemoveDeco), 0);
+                   saved("animation", 0, 6), {CX, 80.f}, 420.f, menu_selector(MainMenu::onAnimation));
+    this->segments(nullptr, {tr("Fondo ligero", "Light"), tr("Fondo normal", "Normal"), tr("Fondo brutal", "Max")},
+                   saved("density", 1, 2), {CX, 53.f}, 420.f, menu_selector(MainMenu::onDensity));
+    this->chip(tr("Decorar mi nivel", "Decorate my level"), {CX - 62.f, 22.f}, {270.f, 28.f}, true,
+               menu_selector(MainMenu::onDecorate), 0);
+    this->chip(tr("Quitar", "Remove"), {CX + 147.f, 22.f}, {130.f, 28.f}, false,
+               menu_selector(MainMenu::onRemoveDeco), 0);
+}
+
+void MainMenu::onScene(CCObject* sender) {
+    for (auto const& style : al::builtinStyles())
+        if (style.scene == sender->getTag()) {
+            alstore::setActive(style.name);
+            break;
+        }
+    AL_REFRESH();
+}
+
+void MainMenu::onClassics(CCObject*) {
+    saveValue("sub", Library);
+    AL_REFRESH();
 }
 
 void MainMenu::buildLibrary() {
@@ -1252,7 +1361,6 @@ void MainMenu::report(Result<std::string> const& result) {
 }
 
 // diferido: no borrar el boton mientras procesa su propio toque
-#define AL_REFRESH() Loader::get()->queueInMainThread([self = Ref(this)] { self->rebuild(false); })
 #define AL_BAR(name, key) \
     void MainMenu::name(CCObject* sender) { saveValue(key, sender->getTag()); AL_REFRESH(); }
 #define AL_FLIP(name, key) \

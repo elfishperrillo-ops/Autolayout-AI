@@ -40,9 +40,19 @@ int main() {
             std::printf("%s anim %d: %zu layout, %ld objetos deco\n", st.name.c_str(), a, l.size(),
                 (long)std::count(s.begin(), s.end(), ';'));
         }
+    for (auto const& st : styles)
+        if (st.scene) {
+            auto prims = buildScene(l, st.scene, 3, 3);
+            int const inks = static_cast<int>(sceneInks(st).size());
+            assert(prims.size() > 500);
+            for (auto const& p : prims) {
+                assert(std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.rot));
+                assert(p.sx > 0 && p.sy > 0 && p.ink >= 0 && p.ink < inks);
+            }
+        }
     DecoOptions lim; lim.maxObjects = 500;
     auto s = decorate(l, styles[0], lim);
-    assert(std::count(s.begin(), s.end(), ';') <= 500 + 12);
+    assert(std::count(s.begin(), s.end(), ';') <= 500 + 20);
     assert(decorate({}, styles[0], {}).empty());
     puts("OK");
 }

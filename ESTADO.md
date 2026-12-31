@@ -1,4 +1,4 @@
-# AutoLayout AI v0.11.0
+# AutoLayout AI v0.12.0
 
 Objetivo: GD 2.2091, Geode 6.0.0, Android ARM64.
 
@@ -47,3 +47,14 @@ Apariencia del menú, dibujo táctil, teclado del texto, resultado del arte y lo
 - Auto playtest y auto keyframes
 - Fuentes personalizadas (TTF)
 - Administrador de versiones y galería en línea
+
+## Etapa 11
+- 4 escenarios de decoración inspirados en las fotos: Cristal morado, Máquina oscura, Espinas de luz, Abismo rojo
+  (figuras básicas de GD estiradas y giradas, con piel propia para bloques y picos)
+- Menú Decorar: vista previa del escenario, galería de 4 miniaturas + "Más estilos", partículas animadas
+- Estilos y Mezclar también muestran el escenario; JSON acepta "scene" (0..4)
+
+Pendiente / sin probar:
+- Nada probado dentro del juego ni compilado completo (solo revisión de sintaxis y pruebas de la lógica)
+- Revisar en GD: tamaño de engranajes y brillos, escala X/Y, que la decoración no mate ni bloquee
+- La vista previa del menú es aproximada

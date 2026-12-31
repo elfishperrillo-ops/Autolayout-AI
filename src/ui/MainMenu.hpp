@@ -59,6 +59,12 @@ private:
     void refreshArt(bool reveal = true);  // recalcula los cuadros de la pestana actual
     void tick(float);           // anima la vista previa
     void frame(float delta);    // luces del borde y aparicion del dibujo
+    void sceneCard(al::Style const* style, char const* name, cocos2d::CCPoint center, bool selected,
+                   cocos2d::SEL_MenuHandler callback, int tag);
+    void sceneSparks(cocos2d::CCPoint center, cocos2d::CCSize size, al::Style const& style);
+    void drawSparks();          // particulas encima de la vista previa
+    void onScene(cocos2d::CCObject* sender);
+    void onClassics(cocos2d::CCObject*);
     void buildBackdrop();
     void buildHeader(bool animate);
     void placeNow(std::vector<al::Raster> const& frames, float fps, float cell);
@@ -160,6 +166,9 @@ private:
     int m_lastX = 0, m_lastY = 0;
     bool m_painting = false;
     bool m_grid = false;
+    cocos2d::CCDrawNode* m_sparks = nullptr;
+    cocos2d::CCRect m_sparkRect;
+    cocos2d::ccColor3B m_sparkColor{255, 255, 255};
     cocos2d::CCDrawNode* m_demo = nullptr;
     cocos2d::CCRect m_demoRect;
     float m_demoX = 0.f, m_demoY = 0.f;

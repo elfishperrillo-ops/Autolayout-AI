@@ -104,6 +104,7 @@ namespace aleditor {
         auto style = alstore::active();
         style.name = fmt::format("Mi estilo {}", static_cast<long long>(std::time(nullptr)) % 100000);
         style.pieces.clear();
+        style.scene = 0;
         for (auto obj : CCArrayExt<GameObject*>(selected)) {
             if (obj == base || style.pieces.size() >= 80) continue;
             al::Piece p;

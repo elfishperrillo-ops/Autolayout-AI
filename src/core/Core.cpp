@@ -26,10 +26,10 @@ namespace {
         return "1," + std::to_string(id) + kv(2, x) + kv(3, y) + kv(20, layer) + extra + ";";
     }
 
-    std::string colorTrigger(int channel, Rgb c, bool blend, int layer, float y) {
+    std::string colorTrigger(int channel, Rgb c, bool blend, int layer, float y, float opacity = 1.f) {
         return object(899, 0, y, layer,
             kv(7, c.r) + kv(8, c.g) + kv(9, c.b) + kv(10, 0) + kv(23, channel) +
-            kv(35, 1) + (blend ? kv(17, 1) : ""));
+            kv(35, opacity) + (blend ? kv(17, 1) : ""));
     }
 }
 
@@ -75,6 +75,29 @@ std::string decorate(std::vector<Obj> const& layout, Style const& st, DecoOption
     s += colorTrigger(1004, st.obj, false, layer, 825);
     for (int i = 0; i < CHANNELS; ++i)
         s += colorTrigger(firstChannel + i, st.channels[i], i == GLOW, layer, 795 - i * 30);
+
+    if (st.scene > 0) {
+        auto const inks = sceneInks(st);
+        for (size_t i = 0; i < inks.size(); ++i)
+            s += colorTrigger(FIRST_SCENE_CHANNEL + static_cast<int>(i), inks[i].color, inks[i].blend, layer,
+                              765 - static_cast<float>(i) * 30, inks[i].opacity);
+        int used = 0;
+        for (auto const& p : buildScene(layout, st.scene, o.seed, o.density)) {
+            if (o.maxObjects > 0 && used >= o.maxObjects) break;
+            if (!o.glow && (p.ink == 3 || p.ink == 4)) continue;
+            int const channel = FIRST_SCENE_CHANNEL + p.ink;
+            std::string extra = kv(121, 1) + kv(24, p.z) + kv(25, p.order % 900) + kv(21, channel) + kv(22, channel);
+            if (std::abs(p.sx - p.sy) < .001f) {
+                if (std::abs(p.sx - 1.f) > .001f) extra += kv(32, p.sx);
+            } else {
+                extra += kv(128, p.sx) + kv(129, p.sy);
+            }
+            if (p.rot != 0) extra += kv(6, p.rot);
+            if (o.animation == Animation::Float && p.z < 0) extra += kv(57, group);
+            s += object(p.id, p.x, p.y, layer, extra);
+            ++used;
+        }
+    }
 
     int placed = 0;
     auto full = [&] { return o.maxObjects > 0 && placed >= o.maxObjects; };
@@ -257,12 +280,32 @@ std::vector<Style> builtinStyles() {
         {Anchor::Top, 503, 0, 15, 1.f, 0, 3, GLOW},
         {Anchor::Spike, 1886, 0, 0, .9f, 0, -1, GLOW},
     };
-    return {red, ice, neon};
+    auto scenic = [](char const* name, int scene, Rgb bg, Rgb ground, Rgb line, std::array<Rgb, CHANNELS> channels) {
+        Style st;
+        st.name = name;
+        st.scene = scene;
+        st.bg = bg;
+        st.ground = ground;
+        st.line = line;
+        st.obj = {255, 255, 255};
+        st.channels = channels;   // oscuro, cara, brillo, fondo
+        return st;
+    };
+    Style crystal = scenic("Cristal morado", 1, {34, 8, 62}, {8, 2, 20}, {235, 200, 255},
+                           {{{62, 22, 112}, {160, 72, 220}, {215, 120, 255}, {74, 36, 140}}});
+    Style gears = scenic("Maquina oscura", 2, {30, 29, 34}, {6, 6, 8}, {175, 175, 185},
+                         {{{14, 14, 18}, {90, 90, 100}, {200, 210, 235}, {68, 67, 76}}});
+    Style light = scenic("Espinas de luz", 3, {112, 112, 160}, {4, 4, 10}, {255, 255, 255},
+                         {{{26, 24, 46}, {205, 205, 240}, {190, 180, 255}, {200, 198, 240}}});
+    Style depths = scenic("Abismo rojo", 4, {22, 0, 4}, {4, 0, 0}, {120, 10, 20},
+                          {{{14, 0, 2}, {125, 4, 22}, {255, 30, 60}, {125, 8, 18}}});
+    return {crystal, gears, light, depths, red, ice, neon};
 }
 
 Style mixStyles(Style const& colors, Style const& pieces) {
     Style s = colors;
     s.pieces = pieces.pieces;
+    s.scene = pieces.scene;
     s.name = "Mezcla " + colors.name + " + " + pieces.name;
     if (s.name.size() > 40) s.name.resize(40);
     return s;

@@ -31,6 +31,7 @@ struct Style {
     Rgb bg{20, 0, 0}, ground{40, 0, 0}, line{255, 255, 255}, obj{255, 255, 255};
     std::array<Rgb, CHANNELS> channels{{{20, 0, 0}, {200, 0, 0}, {255, 40, 20}, {60, 0, 0}}};
     std::vector<Piece> pieces;
+    int scene = 0;      // 1..4 = escenario generado; 0 = piezas repetidas
 };
 
 enum class Animation { None, Fade, FromBottom, FromTop, Grow, Pulse, Float, Count };
@@ -72,6 +73,13 @@ std::string layoutString(std::vector<Obj> const&, int editorLayer);
 
 bool isHazard(int id);
 bool isSolid(int id);
+
+// Escenarios: figuras estiradas y giradas; "ink" indica su color
+struct Prim { int id; float x, y, sx, sy, rot; int ink, z, order; };
+struct Ink { Rgb color; float opacity; bool blend; };
+constexpr int FIRST_SCENE_CHANNEL = 910;
+std::vector<Ink> sceneInks(Style const&);
+std::vector<Prim> buildScene(std::vector<Obj> const& layout, int scene, unsigned seed, int density);
 
 std::vector<Style> builtinStyles();
 Style mixStyles(Style const& colors, Style const& pieces);

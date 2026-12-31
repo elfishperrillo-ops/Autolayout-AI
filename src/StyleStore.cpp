@@ -59,7 +59,9 @@ namespace {
         char const* names[] = {"dark", "accent", "glow", "mid"};
         for (int i = 0; i < al::CHANNELS; ++i) s.channels[i] = color(json[names[i]], s.channels[i]);
 
+        s.scene = static_cast<int>(number(json["scene"], 0, 0, 4));
         auto const& pieces = json["pieces"];
+        if (s.scene > 0) return Ok(s);
         if (!pieces.isArray() || pieces.size() == 0) return Err("El estilo no tiene piezas");
         for (size_t i = 0; i < std::min(pieces.size(), MAX_PIECES); ++i) {
             auto const& p = pieces[i];
@@ -114,6 +116,7 @@ namespace alstore {
             pieces.push(v);
         }
         json["pieces"] = pieces;
+        json["scene"] = s.scene;
         return json.dump();
     }
 
