@@ -70,6 +70,7 @@ struct Placement {
     int layer = 97;
     int firstGroup = 9000;   // solo para animaciones
     float fps = 8;
+    float cell = 7.5f;       // tamano de cada punto en el nivel
 };
 // Objetos de GD para uno o varios cuadros (varios = animacion con Toggle)
 std::string artString(std::vector<Raster> const& frames, Placement const&);

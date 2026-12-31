@@ -12,10 +12,9 @@ namespace aleditor {
     geode::Result<std::string> decorate(al::Style const& style, al::DecoOptions options);
     geode::Result<std::string> removeLayer(int editorLayer);
     geode::Result<std::string> captureStyle();
-    geode::Result<std::string> placeArt(std::vector<al::Raster> const& frames, float fps);
+    geode::Result<std::string> placeArt(std::vector<al::Raster> const& frames, float fps, float cell);
     geode::Result<std::string> addEffects(al::EffectOptions options);
 
     constexpr int ART_LAYER = 97;
     constexpr int EFFECT_LAYER = 96;
-    constexpr int MAX_OBJECTS = 10000;
 }

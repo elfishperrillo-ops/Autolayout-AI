@@ -4,6 +4,7 @@
 #include "../EditorActions.hpp"
 #include "../StyleStore.hpp"
 
+#include <Geode/binding/LevelEditorLayer.hpp>
 #include <Geode/ui/GeodeUI.hpp>
 #include <Geode/ui/Notification.hpp>
 #include <Geode/utils/async.hpp>
@@ -17,13 +18,13 @@
 using namespace geode::prelude;
 
 namespace {
-    constexpr float W = 480.f;
-    constexpr float H = 306.f;
-    constexpr float CX = W / 2.f;
+    constexpr float W = 552.f;
+    constexpr float H = 312.f;
+    constexpr float SIDE = 68.f, BOTTOM = 6.f;   // donde empieza el contenido
+    constexpr float CX = 240.f;                  // centro del contenido (480 de ancho)
     constexpr int GRID_W = 64, GRID_H = 40;
     MainMenu* s_open = nullptr;
 
-    ccColor3B const DARK_TEXT = {28, 30, 48};
     ccColor3B const SOFT_TEXT = {170, 175, 200};
     // 12 colores de la paleta fija para pintar y escribir
     int const SWATCHES[] = {63, 0, 48, 56, 60, 12, 15, 3, 35, 50, 42, 36};
@@ -176,8 +177,20 @@ bool MainMenu::init() {
 
     // panel plano y translucido
     auto back = ui::canvas();
-    ui::rounded(back, 0.f, 0.f, W, H, 12.f, ui::color({30, 32, 52}, .96f), .6f, ui::color({90, 96, 140}, .6f));
+    ui::rounded(back, 0.f, 0.f, W, H, 14.f, ui::color({22, 24, 40}, .97f), .8f, ui::color({90, 96, 140}, .7f));
+    ui::rounded(back, 4.f, 4.f, SIDE - 8.f, H - 8.f, 11.f, ui::color({12, 13, 26}, .9f));
+    ui::rounded(back, SIDE - 1.f, 4.f, W - SIDE - 3.f, 272.f, 11.f, ui::color({255, 255, 255}, .035f), .5f,
+                ui::color({255, 255, 255}, .07f));
     m_mainLayer->addChild(back, 0);
+    auto logo = label("AutoLayout", .55f, SIDE - 14.f, {255, 255, 255});
+    logo->setPosition({SIDE / 2.f, H - 13.f});
+    m_mainLayer->addChild(logo, 6);
+    auto logoSub = label("A I", .5f, SIDE - 14.f, {90, 220, 255});
+    logoSub->setPosition({SIDE / 2.f, H - 24.f});
+    m_mainLayer->addChild(logoSub, 6);
+    m_closeBtn->setPosition({W - 15.f, H - 17.f});
+    auto const win = CCDirector::get()->getWinSize();
+    m_fit = std::min({1.f, (win.width - 6.f) / W, (win.height - 4.f) / H});
 
     this->buildBackdrop();
     m_tab = m_lastTab = saved("tab2", Design, TabCount - 1);
@@ -191,12 +204,12 @@ void MainMenu::show() {
     bool const animate = menuAnimations();
     if (animate) m_noElasticity = true;
     Popup::show();
-    if (!animate) return;
+    if (!animate) return m_mainLayer->setScale(m_fit);
     m_mainLayer->setScale(.35f);
     m_mainLayer->setRotation(-4.f);
-    m_mainLayer->runAction(CCEaseElasticOut::create(CCScaleTo::create(.75f, 1.f), .6f));
+    m_mainLayer->runAction(CCEaseElasticOut::create(CCScaleTo::create(.75f, m_fit), .6f));
     m_mainLayer->runAction(CCEaseBackOut::create(CCRotateTo::create(.45f, 0.f)));
-    this->burst({CX, H / 2.f});
+    this->burst({W / 2.f, H / 2.f});
 }
 
 // Fondo vivo: manchas de luz y rombos que suben
@@ -280,7 +293,7 @@ void MainMenu::frame(float delta) {
         if (d < 2.f * W + H) return {W - (d - W - H), .5f};
         return {.5f, d - 2.f * W - H};
     };
-    ccColor3B const colors[] = {{0, 220, 255}, {255, 70, 170}};
+    ccColor3B const colors[] = {this->accent(), {255, 255, 255}};
     for (int comet = 0; comet < 2; ++comet) {
         float const head = m_time * 190.f + comet * length / 2.f;
         for (int i = 0; i < 40; ++i) {
@@ -293,7 +306,7 @@ void MainMenu::frame(float delta) {
 // ---------- piezas visuales ----------
 
 void MainMenu::add(CCNode* node, CCPoint position, int z) {
-    node->setPosition(position);
+    node->setPosition(position + m_offset);
     m_mainLayer->addChild(node, z);
     m_content.push_back(node);
 }
@@ -305,7 +318,7 @@ void MainMenu::text(char const* value, CCPoint pos, float scale, ccColor3B color
 CCMenuItemSpriteExtra* MainMenu::press(CCNode* face, CCPoint center, SEL_MenuHandler callback, int tag) {
     auto button = CCMenuItemSpriteExtra::create(face, this, callback);
     button->setTag(tag);
-    button->setPosition(center);
+    button->setPosition(center + m_offset);
     m_buttonMenu->addChild(button);
     m_content.push_back(button);
     return button;
@@ -313,20 +326,22 @@ CCMenuItemSpriteExtra* MainMenu::press(CCNode* face, CCPoint center, SEL_MenuHan
 
 // Seleccionado = pastilla blanca con texto oscuro
 void MainMenu::chip(std::string const& title, CCPoint center, CCSize size, bool selected, SEL_MenuHandler callback, int tag) {
-    auto face = ui::box(size, 7.f, selected ? ui::color({238, 240, 248}) : ui::color({255, 255, 255}, .09f));
+    auto const tone = this->accent();
+    auto face = ui::box(size, 7.f, selected ? ui::color(tone) : ui::color({255, 255, 255}, .09f),
+                        selected ? .6f : .4f, ui::color({255, 255, 255}, selected ? .55f : .10f));
     auto depth = ui::canvas();
     ui::rounded(depth, 1.f, -2.f, size.width - 2.f, 8.f, 4.f, ui::color({0, 0, 0}, .28f));
     face->addChild(depth, -1);
     auto gloss = ui::canvas();
     ui::rounded(gloss, 3.f, size.height * .52f, size.width - 6.f, size.height * .42f, 5.f,
-                ui::color({255, 255, 255}, selected ? .55f : .07f));
+                ui::color({255, 255, 255}, selected ? .22f : .06f));
     face->addChild(gloss);
-    auto name = label(title.c_str(), .62f, size.width - 8.f, selected ? DARK_TEXT : ccc3(225, 228, 240));
+    auto name = label(title.c_str(), .62f, size.width - 8.f, selected ? ccc3(255, 255, 255) : ccc3(215, 220, 238));
     name->setPosition({size.width / 2.f, size.height / 2.f});
     face->addChild(name, 1);
     // los botones grandes principales laten y tienen un destello que pasa
     if (selected && size.height >= 26.f && size.width >= 120.f && menuAnimations()) {
-        auto halo = ui::box({size.width + 8.f, size.height + 8.f}, 11.f, ui::color({120, 150, 255}, .28f));
+        auto halo = ui::box({size.width + 8.f, size.height + 8.f}, 11.f, ui::color(tone, .30f));
         halo->setPosition({size.width / 2.f, size.height / 2.f});
         face->addChild(halo, -1);
         halo->runAction(CCRepeatForever::create(CCSequence::create(
@@ -334,7 +349,7 @@ void MainMenu::chip(std::string const& title, CCPoint center, CCSize size, bool 
             CCEaseSineInOut::create(CCScaleTo::create(.8f, .98f, .94f)), nullptr)));
         auto shine = ui::canvas();
         ui::polygon(shine, {{0.f, 2.f}, {9.f, 2.f}, {18.f, size.height - 2.f}, {9.f, size.height - 2.f}},
-                    ui::color({120, 165, 255}, .35f));
+                    ui::color({255, 255, 255}, .35f));
         shine->setPosition({4.f, 0.f});
         face->addChild(shine, 2);
         shine->runAction(CCRepeatForever::create(CCSequence::create(
@@ -370,7 +385,7 @@ void MainMenu::segments(char const* title, std::vector<char const*> const& names
     auto const before = m_pills.find(key);
     float const from = before != m_pills.end() ? before->second : xOf(value);
     m_pills[key] = xOf(value);
-    auto pill = ui::box({each - 2.f, 20.f}, 7.f, ui::color({238, 240, 248}));
+    auto pill = ui::box({each - 2.f, 20.f}, 7.f, ui::color(this->accent()), .6f, ui::color({255, 255, 255}, .55f));
     this->add(pill, {from, center.y}, 4);
     if (menuAnimations() && std::abs(from - xOf(value)) > 1.f)
         pill->runAction(CCEaseBackOut::create(CCMoveTo::create(.28f, {xOf(value), center.y})));
@@ -381,7 +396,7 @@ void MainMenu::segments(char const* title, std::vector<char const*> const& names
         auto face = CCNode::create();
         face->setContentSize({each - 2.f, 20.f});
         bool const here = static_cast<int>(i) == value;
-        auto name = label(names[i], .62f, each - 8.f, here ? DARK_TEXT : ccc3(225, 228, 240));
+        auto name = label(names[i], .62f, each - 8.f, here ? ccc3(255, 255, 255) : ccc3(215, 220, 238));
         name->setPosition({each / 2.f - 1.f, 10.f});
         face->addChild(name);
         this->press(face, {xOf(static_cast<int>(i)), center.y}, callback, static_cast<int>(i));
@@ -455,9 +470,10 @@ void MainMenu::artBox(CCPoint center, CCSize size, bool grid) {
                       .4f + (i % 3) * .25f, ui::color({200, 210, 255}, .35f));
     frame->addChild(back);
     this->add(frame, center, 3);
-    m_artRect = {center.x - size.width / 2.f, center.y - size.height / 2.f, size.width, size.height};
+    m_artRect = {center.x + m_offset.x - size.width / 2.f, center.y + m_offset.y - size.height / 2.f,
+                 size.width, size.height};
     m_artNode = ui::canvas();
-    this->add(m_artNode, {0.f, 0.f}, 5);
+    this->add(m_artNode, {-m_offset.x, -m_offset.y}, 5);   // dibuja en coordenadas del panel
 }
 
 void MainMenu::drawStage() {
@@ -486,6 +502,13 @@ void MainMenu::showRaster(al::Raster const& r) {
     if (!m_artNode) return;
     m_artNode->clear();
     if (r.w <= 0 || r.h <= 0) return;
+    if (std::max(r.w, r.h) > 160) {   // solo la vista previa; se coloca completo
+        int const step = (std::max(r.w, r.h) + 159) / 160;
+        al::Raster small((r.w + step - 1) / step, (r.h + step - 1) / step);
+        for (int y = 0; y < small.h; ++y)
+            for (int x = 0; x < small.w; ++x) small.set(x, y, r.get(x * step, y * step));
+        return this->showRaster(small);
+    }
     m_artCell = std::min((m_artRect.size.width - 10.f) / r.w, (m_artRect.size.height - 10.f) / r.h);
     if (!m_grid) m_artCell = std::min(m_artCell, 7.f);
     // m_artOrigin es la esquina superior izquierda
@@ -556,12 +579,12 @@ void MainMenu::refreshArt(bool reveal) {
     if (m_tab == Draw) {
         m_frames.push_back(s_work.canvas);
     } else if (m_tab == Art && !s_work.source.frames.empty()) {
-        int const widths[] = {32, 48, 64, 96, 128};
+        int const widths[] = {48, 96, 160, 256, 320};
         int const mode = saved("image-mode", 0, 3);
         al::ImageOptions options;
-        options.width = widths[saved("detail", 1, 4)];
-        options.maxH = 128;
-        options.dither = mode < 2 && !saved("no-dither", 0, 1);
+        options.width = widths[saved("detail2", 1, 4)];
+        options.maxH = options.width;
+        options.dither = mode < 2 && saved("dither", 0, 1);
         options.removeBg = mode == 1;
         options.brightness = saved("bright", 2, 4) - 2;
         options.contrast = saved("contrast", 2, 4) - 2;
@@ -598,7 +621,17 @@ void MainMenu::refreshArt(bool reveal) {
         auto info = fmt::format("{} {} | {} {}", pieces, tr("piezas", "pieces"), m_frames.size(),
                                 tr("cuadros", "frames"));
         m_info->setString(info.c_str());
-        m_info->setColor(pieces > static_cast<size_t>(aleditor::MAX_OBJECTS) ? ccc3(255, 90, 90) : SOFT_TEXT);
+        if (m_tab == Art && !m_frames.empty()) {
+            float const cells[] = {1.875f, 3.75f, 7.5f};
+            float const cell = cells[saved("art-size", 1, 2)];
+            auto extra = fmt::format("{} | {}x{} | {:.0f}x{:.0f} {}", info, m_frames.front().w, m_frames.front().h,
+                                     m_frames.front().w * cell / 30.f, m_frames.front().h * cell / 30.f,
+                                     tr("bloques", "blocks"));
+            m_info->setString(extra.c_str());
+            m_info->limitLabelWidth(296.f, .5f, .1f);
+        }
+        // sin limite: solo avisa en naranja que puede dar lag
+        m_info->setColor(pieces > 10000 ? ccc3(255, 170, 60) : SOFT_TEXT);
     }
 }
 
@@ -667,35 +700,89 @@ void MainMenu::ccTouchEnded(CCTouch* touch, CCEvent* event) {
 
 // ---------- estructura ----------
 
+ccColor3B MainMenu::accent() const {
+    static ccColor3B const tones[TabCount] = {
+        {0, 150, 255}, {235, 60, 145}, {240, 140, 20}, {130, 90, 255}, {20, 175, 120}, {235, 60, 75}, {95, 115, 165}
+    };
+    return tones[std::clamp(m_tab, 0, TabCount - 1)];
+}
+
+// Barra lateral: el recuadro de color se desliza hasta la seccion elegida
 void MainMenu::buildChrome(bool animate) {
     char const* names[] = {
         tr("Diseno", "Design"), tr("Dibujo", "Draw"), tr("Arte", "Art"), tr("Texto", "Text"), "3D",
         tr("Efectos", "Effects"), tr("Ajustes", "Settings")
     };
-    // pestanas arriba con linea blanca que se desliza
-    constexpr float left = 30.f, each = (W - 42.f) / TabCount;
-    auto tabX = [&](int i) { return left + each * (i + .5f); };
+    auto tabY = [](int i) { return H - 50.f - i * 39.f; };
+    float const x = SIDE / 2.f;
+    auto pill = ui::box({SIDE - 14.f, 36.f}, 9.f, ui::color(this->accent(), .30f), .8f, ui::color(this->accent()));
+    auto mark = ui::canvas();
+    ui::rounded(mark, -4.f, 8.f, 3.5f, 20.f, 1.7f, ui::color({255, 255, 255}));
+    pill->addChild(mark);
+    this->add(pill, {x, tabY(animate ? m_lastTab : m_tab)}, 4);
+    if (animate) pill->runAction(CCEaseBackOut::create(CCMoveTo::create(.35f, {x, tabY(m_tab)})));
     for (int i = 0; i < TabCount; ++i) {
         auto face = CCNode::create();
-        face->setContentSize({each, 34.f});
+        face->setContentSize({SIDE - 14.f, 36.f});
         bool const here = i == m_tab;
+        float const mid = (SIDE - 14.f) / 2.f;
         auto icon = ui::canvas();
-        drawIcon(icon, i, here ? ui::color({90, 220, 255}) : ui::color(SOFT_TEXT, .8f));
-        icon->setPosition({each / 2.f, 24.f});
+        drawIcon(icon, i, here ? ui::color({255, 255, 255}) : ui::color(SOFT_TEXT, .75f));
+        icon->setPosition({mid, 23.f});
         face->addChild(icon);
-        if (here && animate) {
-            icon->setScale(.2f);
-            icon->runAction(CCEaseElasticOut::create(CCScaleTo::create(.6f, 1.15f), .5f));
+        if (here && menuAnimations()) {
+            if (animate) {
+                icon->setScale(.2f);
+                icon->runAction(CCEaseElasticOut::create(CCScaleTo::create(.6f, 1.2f), .5f));
+            }
+            icon->runAction(CCRepeatForever::create(CCSequence::create(
+                CCEaseSineInOut::create(CCMoveTo::create(.7f, {mid, 25.f})),
+                CCEaseSineInOut::create(CCMoveTo::create(.7f, {mid, 23.f})), nullptr)));
         }
-        auto name = label(names[i], .55f, each - 6.f, here ? ccc3(255, 255, 255) : SOFT_TEXT);
-        name->setPosition({each / 2.f, 8.f});
+        auto name = label(names[i], .48f, SIDE - 18.f, here ? ccc3(255, 255, 255) : SOFT_TEXT);
+        name->setPosition({mid, 8.f});
         face->addChild(name);
-        this->press(face, {tabX(i), H - 19.f}, menu_selector(MainMenu::onTab), i);
+        this->press(face, {x, tabY(i)}, menu_selector(MainMenu::onTab), i);
     }
-    this->add(ui::box({W - 24.f, 1.f}, 0.f, ui::color({255, 255, 255}, .12f)), {CX, H - 38.f}, 2);
-    auto line = ui::box({each - 14.f, 3.f}, 1.5f, ui::color({255, 255, 255}));
-    this->add(line, {tabX(animate ? m_lastTab : m_tab), H - 37.f}, 4);
-    if (animate) line->runAction(CCEaseExponentialOut::create(CCMoveTo::create(.35f, {tabX(m_tab), H - 37.f})));
+}
+
+// Cabecera con el nombre de la seccion y cuantos objetos lleva el nivel
+void MainMenu::buildHeader(bool animate) {
+    char const* titles[] = {
+        tr("Diseno de nivel", "Level design"), tr("Estudio de dibujo", "Drawing studio"),
+        tr("Importar arte", "Import art"), tr("Letras", "Lettering"), tr("Figuras 3D", "3D shapes"),
+        tr("Efectos epicos", "Epic effects"), tr("Ajustes", "Settings")
+    };
+    char const* notes[] = {
+        tr("Genera, decora y mezcla estilos", "Generate, decorate and mix"),
+        tr("Pinta con el dedo y colocalo", "Paint with your finger"),
+        tr("Imagenes y GIF en alta resolucion", "High resolution images and GIF"),
+        tr("10 tipos de letra para tu nivel", "10 fonts for your level"),
+        tr("Figuras que giran dentro del nivel", "Shapes that spin in your level"),
+        tr("Triggers al ritmo de tu cancion", "Triggers on the beat"),
+        tr("A tu gusto", "Make it yours")
+    };
+    auto title = label(titles[m_tab], .95f, 220.f, {255, 255, 255});
+    title->setAnchorPoint({0.f, .5f});
+    this->add(title, {SIDE + 8.f, H - 14.f}, 6);
+    auto note = label(notes[m_tab], .45f, 220.f, SOFT_TEXT);
+    note->setAnchorPoint({0.f, .5f});
+    this->add(note, {SIDE + 8.f, H - 28.f}, 6);
+    auto line = ui::box({190.f, 2.f}, 1.f, ui::color(this->accent()));
+    line->setAnchorPoint({0.f, .5f});
+    this->add(line, {SIDE + 238.f, H - 22.f}, 4);
+    if (animate) {
+        title->setPosition({SIDE + 40.f, H - 14.f});
+        title->runAction(CCEaseExponentialOut::create(CCMoveTo::create(.4f, {SIDE + 8.f, H - 14.f})));
+        line->setScaleX(0.f);
+        line->runAction(CCEaseExponentialOut::create(CCScaleTo::create(.6f, 1.f, 1.f)));
+    }
+    if (auto lel = LevelEditorLayer::get()) {
+        auto count = fmt::format("{} {}", lel->m_objects->count(), tr("objetos", "objects"));
+        this->add(ui::box({94.f, 18.f}, 9.f, ui::color({255, 255, 255}, .08f)), {W - 80.f, H - 17.f}, 4);
+        auto name = label(count.c_str(), .48f, 86.f, {225, 230, 245});
+        this->add(name, {W - 80.f, H - 17.f}, 6);
+    }
 }
 
 void MainMenu::rebuild(bool animate) {
@@ -707,7 +794,10 @@ void MainMenu::rebuild(bool animate) {
     m_frames.clear();
     if (!menuAnimations()) animate = false;
 
+    m_offset = ccp(0.f, 0.f);   // barra y cabecera usan coordenadas del panel
     this->buildChrome(animate);
+    this->buildHeader(animate);
+    m_offset = ccp(SIDE, BOTTOM);
     m_lastTab = m_tab;
 
     size_t const before = m_content.size();
@@ -732,10 +822,10 @@ void MainMenu::rebuild(bool animate) {
 
     if (!animate) return;
     // el contenido entra desde el lado de la pestana, uno detras de otro
-    CCPoint const from = m_slide == 0 ? ccp(0.f, -22.f) : ccp(m_slide * 60.f, 0.f);
+    CCPoint const from = m_slide == 0 ? ccp(0.f, -22.f) : ccp(0.f, m_slide * -45.f);
     for (size_t i = before; i < m_content.size(); ++i) {
         auto node = m_content[i];
-        if (node == m_artNode) continue;
+        if (node == m_artNode || node == m_stage) continue;
         auto const target = node->getPosition();
         node->setPosition(target + from);
         float const delay = std::min(.22f, (i - before) * .008f);
@@ -858,15 +948,15 @@ void MainMenu::buildDraw() {
 // ---------- Arte: imagenes y GIF ----------
 
 void MainMenu::buildArt() {
-    this->artBox({160.f, 140.f}, {296.f, 204.f});
+    this->artBox({160.f, 150.f}, {296.f, 184.f});
     if (s_work.source.frames.empty())
-        this->text(tr("Elige una imagen PNG, JPG o GIF", "Pick a PNG, JPG or GIF"), {160.f, 140.f}, .65f, {255, 255, 255}, 270.f);
+        this->text(tr("Elige una imagen PNG, JPG o GIF", "Pick a PNG, JPG or GIF"), {160.f, 150.f}, .65f, {255, 255, 255}, 270.f);
     constexpr float x = 394.f;
     this->chip(tr("Elegir imagen o GIF", "Pick image or GIF"), {x, 248.f}, {150.f, 26.f}, true,
                menu_selector(MainMenu::onPickImage), 0);
     this->segments(nullptr, {tr("Llenar", "Fill"), tr("Sin fondo", "No bg"), tr("Boceto", "Sketch"), "Neon"},
                    saved("image-mode", 0, 3), {x, 221.f}, 156.f, menu_selector(MainMenu::onImageMode));
-    this->segments(tr("Detalle", "Detail"), {"32", "48", "64", "96", "128"}, saved("detail", 1, 4), {x, 187.f}, 156.f,
+    this->segments(tr("Detalle", "Detail"), {"48", "96", "160", "256", "320"}, saved("detail2", 1, 4), {x, 187.f}, 156.f,
                    menu_selector(MainMenu::onImageDetail));
     char const* adjust[] = {tr("Brillo", "Brightness"), tr("Contraste", "Contrast"), tr("Color", "Saturation")};
     char const* keys[] = {"bright", "contrast", "saturation"};
@@ -877,7 +967,7 @@ void MainMenu::buildArt() {
         this->chip("+", {x + 62.f, y}, {28.f, 19.f}, false, menu_selector(MainMenu::onAdjust), i * 2 + 1);
     }
     int const speeds[] = {4, 8, 12};
-    this->chip(tr("Tramado", "Dither"), {x - 52.f, 95.f}, {50.f, 20.f}, !saved("no-dither", 0, 1),
+    this->chip(tr("Tramado", "Dither"), {x - 52.f, 95.f}, {50.f, 20.f}, saved("dither", 0, 1),
                menu_selector(MainMenu::onDither), 0);
     this->chip(tr("Borde", "Outline"), {x, 95.f}, {50.f, 20.f}, saved("outline", 0, 1), menu_selector(MainMenu::onOutline), 0);
     this->chip(fmt::format("{} fps", speeds[saved("fps", 1, 2)]), {x + 52.f, 95.f}, {50.f, 20.f}, false,
@@ -887,8 +977,11 @@ void MainMenu::buildArt() {
     this->chip(tr("Voltear", "Flip"), {x + 52.f, 72.f}, {50.f, 20.f}, s_work.flipV, menu_selector(MainMenu::onFlipV), 0);
     this->chip(tr("Colocar", "Place"), {x, 43.f}, {150.f, 28.f}, true, menu_selector(MainMenu::onPlace), 0);
     this->chip(tr("Quitar arte", "Remove art"), {x, 16.f}, {150.f, 19.f}, false, menu_selector(MainMenu::onRemoveArt), 0);
-    m_info = label("", .5f, 290.f, SOFT_TEXT);
-    this->add(m_info, {160.f, 20.f}, 6);
+    this->text(tr("Tamano", "Size"), {42.f, 44.f}, .5f, SOFT_TEXT, 56.f);
+    this->segments(nullptr, {"x0.25", "x0.5", "x1"}, saved("art-size", 1, 2), {190.f, 44.f}, 220.f,
+                   menu_selector(MainMenu::onArtSize));
+    m_info = label("", .5f, 296.f, SOFT_TEXT);
+    this->add(m_info, {160.f, 19.f}, 6);
     this->refreshArt();
 }
 
@@ -930,7 +1023,7 @@ void MainMenu::buildText() {
 void MainMenu::buildSolid() {
     this->artBox({160.f, 140.f}, {296.f, 208.f});
     m_stage = ui::canvas();
-    this->add(m_stage, {0.f, 0.f}, 4);
+    this->add(m_stage, {-m_offset.x, -m_offset.y}, 4);
     constexpr float x = 394.f;
     char const* shapes[] = {tr("Cubo", "Cube"), tr("Piramide", "Pyramid"), tr("Esfera", "Sphere"),
                             tr("Diamante", "Diamond"), tr("Gema", "Gem"), tr("Estrella", "Star"), tr("Dona", "Torus"),
@@ -985,9 +1078,8 @@ void MainMenu::buildEffects() {
 // ---------- Ajustes ----------
 
 void MainMenu::buildSettings() {
-    this->segments(tr("Limite de objetos al decorar", "Decoration object limit"),
-                   {tr("Sin limite", "No limit"), "2000", "5000", "10000"},
-                   saved("limit", 0, 3), {CX, 222.f}, 420.f, menu_selector(MainMenu::onLimit));
+    this->text(tr("Sin limite de objetos. Niveles muy grandes pueden dar lag.",
+                  "No object limit. Very big levels may lag."), {CX, 222.f}, .55f, SOFT_TEXT);
     this->toggle(tr("Brillos al decorar", "Decoration glow"), {CX, 182.f}, 220.f, !saved("no-glow", 0, 1),
                  menu_selector(MainMenu::onGlow));
     this->toggle(tr("Animaciones del menu", "Menu animations"), {CX, 152.f}, 220.f,
@@ -1003,7 +1095,7 @@ void MainMenu::buildSettings() {
 
 void MainMenu::report(Result<std::string> const& result) {
     if (result) {
-        this->burst({CX, H / 2.f});
+        this->burst({W / 2.f, H / 2.f});
         notify(result.unwrap(), true);
     }
     else notify(result.unwrapErr(), false);
@@ -1035,9 +1127,9 @@ AL_BAR(onDifficulty, "difficulty")
 AL_BAR(onLength, "length")
 AL_BAR(onAnimation, "animation")
 AL_BAR(onDensity, "density")
-AL_BAR(onLimit, "limit")
 AL_BAR(onImageMode, "image-mode")
-AL_BAR(onImageDetail, "detail")
+AL_BAR(onImageDetail, "detail2")
+AL_BAR(onArtSize, "art-size")
 AL_BAR(onFps, "fps")
 AL_BAR(onPreset, "preset")
 AL_BAR(onBpm, "bpm")
@@ -1045,7 +1137,7 @@ AL_BAR(onPower, "power")
 AL_FLIP(onShip, "no-ship")
 AL_FLIP(onUfo, "no-ufo")
 AL_FLIP(onGlow, "no-glow")
-AL_FLIP(onDither, "no-dither")
+AL_FLIP(onDither, "dither")
 AL_FLIP(onOutline, "outline")
 AL_BAR(onLook, "look")
 AL_BAR(onSpin, "spin")
@@ -1122,7 +1214,7 @@ void MainMenu::onClear(CCObject*) {
 void MainMenu::loadImage(std::filesystem::path const& path) {
     std::error_code ec;
     auto const size = std::filesystem::file_size(path, ec);
-    if (ec || size > 8u << 20) return notify("El archivo pasa de 8 MB o no se puede leer", false);
+    if (ec || size > 32u << 20) return notify("El archivo pasa de 32 MB o no se puede leer", false);
     auto ext = utils::string::toLower(path.extension().string());
     al::Gif loaded;
     if (ext == ".gif") {
@@ -1163,10 +1255,26 @@ void MainMenu::onPickImage(CCObject*) {
     });
 }
 
+void MainMenu::placeNow(std::vector<al::Raster> const& frames, float fps, float cell) {
+    this->report(aleditor::placeArt(frames, fps, cell));
+}
+
 void MainMenu::onPlace(CCObject*) {
     float const speeds[] = {4.f, 8.f, 12.f};
+    float const cells[] = {1.875f, 3.75f, 7.5f};
     float const fps = m_tab == Art || m_tab == Solid ? speeds[saved("fps", 1, 2)] : 8.f;
-    this->report(aleditor::placeArt(m_frames, fps));
+    float const cell = m_tab == Art ? cells[saved("art-size", 1, 2)] : 7.5f;
+    size_t pieces = 0;
+    for (auto const& f : m_frames) pieces += al::countPieces(f);
+    if (pieces <= 20000) return this->placeNow(m_frames, fps, cell);
+    createQuickPopup(
+        tr("Muchos objetos", "Lots of objects"),
+        fmt::format("{} {}", pieces, tr("objetos. Puede tardar, dar lag o cerrar el juego. Guarda tu nivel antes.",
+                                        "objects. It may freeze or crash the game. Save your level first.")),
+        tr("Cancelar", "Cancel"), tr("Colocar", "Place"),
+        [self = Ref(this), frames = m_frames, fps, cell](auto, bool yes) {
+            if (yes) self->placeNow(frames, fps, cell);
+        });
 }
 
 void MainMenu::onRemoveArt(CCObject*) {
@@ -1216,8 +1324,7 @@ void MainMenu::onDecorate(CCObject*) {
     al::DecoOptions options;
     options.animation = static_cast<al::Animation>(saved("animation", 0, 6));
     options.density = saved("density", 1, 2) + 1;
-    int const limits[] = {0, 2000, 5000, 10000};
-    options.maxObjects = limits[saved("limit", 0, 3)];
+    options.maxObjects = 0;   // sin limite
     options.glow = !saved("no-glow", 0, 1);
     options.seed = newSeed();
     this->report(aleditor::decorate(alstore::active(), options));

@@ -30,7 +30,7 @@ int main(int argc, char** argv) {
     assert(rotate90(rotate90(rotate90(rotate90(r)))).cells == r.cells);
     assert(mirror(mirror(r)).cells == r.cells);
     assert(nearestColor(255, 255, 255) == 63 && nearestColor(0, 0, 0) == 0);
-    Raster full(8, 8); floodFill(full, 0, 0, 3); assert(countPieces(full) == 4);
+    Raster full(8, 8); floodFill(full, 0, 0, 3); assert(countPieces(full) == 1);
 
     auto text = textRaster("AutoLayout!", true, true, 2, 63);
     assert(!text.blank() && text.h == 14);
@@ -67,6 +67,14 @@ int main(int argc, char** argv) {
     drawEllipse(shape, -5, -5, 40, 40, 5, 4, false);
     drawEllipse(shape, 10, 10, 10, 10, 6, 1, true);
     assert(shape.get(10, 10) == 6);
+
+    Raster big(32, 32);
+    floodFill(big, 0, 0, 3);
+    assert(countPieces(big) == 4);   // 16x16 cada uno
+    Placement small;
+    small.cell = 3.75f;
+    auto placed = artString({big}, small);
+    assert(placed.find(",32,2.00") != std::string::npos);   // 211 de 16 celdas a x0.5 = escala 2
 
     std::vector<Raster> shapes{text};
     for (int s = 0; s < int(Shape::Count); ++s) {

@@ -119,15 +119,10 @@ namespace aleditor {
     }
 
     // Pone el dibujo en el centro de lo que se esta viendo en el editor
-    Result<std::string> placeArt(std::vector<al::Raster> const& frames, float fps) {
+    Result<std::string> placeArt(std::vector<al::Raster> const& frames, float fps, float cell) {
         auto lel = LevelEditorLayer::get();
         if (!lel) return Err(NO_EDITOR);
         if (frames.empty() || frames.front().blank()) return Err("No hay nada que colocar");
-
-        size_t pieces = 0;
-        for (auto const& f : frames) pieces += al::countPieces(f);
-        if (pieces > MAX_OBJECTS)
-            return Err(fmt::format("Son {} objetos (maximo {}). Baja el detalle", pieces, MAX_OBJECTS));
 
         auto layer = lel->m_objectLayer;
         auto win = CCDirector::get()->getWinSize();
@@ -138,8 +133,9 @@ namespace aleditor {
         al::Placement place;
         place.layer = ART_LAYER;
         place.fps = fps;
-        place.x = std::max(15.f, std::round((cx - frames.front().w * 3.75f) / 15.f) * 15.f);
-        place.y = std::max(0.f, std::round((cy - frames.front().h * 3.75f) / 15.f) * 15.f);
+        place.cell = cell;
+        place.x = std::max(15.f, std::round((cx - frames.front().w * cell / 2.f) / 15.f) * 15.f);
+        place.y = std::max(0.f, std::round((cy - frames.front().h * cell / 2.f) / 15.f) * 15.f);
         if (frames.size() > 1) {
             // cada animacion usa sus propios grupos
             int next = static_cast<int>(Mod::get()->getSavedValue<int64_t>("next-group", 9000));

@@ -23,7 +23,7 @@ namespace {
         return "1," + std::to_string(id) + kv(2, x) + kv(3, y) + kv(20, layer) + extra + ";";
     }
 
-    // Recorre las celdas juntando cuadrados del mismo color: 4x4, 2x2 o 1x1
+    // Recorre las celdas juntando cuadrados del mismo color (16, 8, 4, 2 o 1 de lado)
     template <typename F>
     void squares(Raster const& r, F&& emit) {
         std::vector<bool> used(r.cells.size(), false);
@@ -38,7 +38,8 @@ namespace {
             for (int x = 0; x < r.w; ++x) {
                 int const c = r.get(x, y);
                 if (c == EMPTY || used[y * r.w + x]) continue;
-                int const n = fits(x, y, 4, c) ? 4 : fits(x, y, 2, c) ? 2 : 1;
+                int n = 16;
+                while (n > 1 && !fits(x, y, n, c)) n /= 2;
                 for (int j = y; j < y + n; ++j)
                     for (int i = x; i < x + n; ++i) used[j * r.w + i] = true;
                 emit(x, y, n, c);
@@ -841,7 +842,7 @@ bool decodeGif(uint8_t const* data, size_t size, Gif& out) {
     out.h = word();
     int const flags = byte();
     pos += 2;
-    if (out.w <= 0 || out.h <= 0 || out.w > 1024 || out.h > 1024) return false;
+    if (out.w <= 0 || out.h <= 0 || out.w > 2048 || out.h > 2048) return false;
     std::vector<uint8_t> global;
     auto readTable = [&](std::vector<uint8_t>& table, int f) {
         size_t const n = 3u << ((f & 7) + 1);
@@ -854,7 +855,7 @@ bool decodeGif(uint8_t const* data, size_t size, Gif& out) {
 
     std::vector<uint8_t> canvas(static_cast<size_t>(out.w) * out.h * 4, 0);
     int transparent = -1, disposal = 0;
-    size_t budget = 16u << 20;   // tope de memoria para todos los cuadros
+    size_t budget = 64u << 20;   // tope de memoria para todos los cuadros
 
     auto skip = [&] {
         for (int n = byte(); n > 0; n = byte()) pos += n;
@@ -878,7 +879,7 @@ bool decodeGif(uint8_t const* data, size_t size, Gif& out) {
         if (block != 0x2C) break;
 
         int const left = word(), top = word(), w = word(), h = word(), f = byte();
-        if (w <= 0 || h <= 0 || left < 0 || top < 0 || w > 1024 || h > 1024) break;
+        if (w <= 0 || h <= 0 || left < 0 || top < 0 || w > 2048 || h > 2048) break;
         std::vector<uint8_t> local;
         if ((f & 0x80) && !readTable(local, f)) break;
         auto const& table = local.empty() ? global : local;
@@ -975,10 +976,13 @@ std::string artString(std::vector<Raster> const& frames, Placement const& p) {
         auto const& r = frames[f];
         squares(r, [&](int x, int y, int n, int c) {
             used[c] = true;
-            int const id = n == 4 ? 211 : n == 2 ? 916 : 917;
+            // 211 es el cuadrado de 1 bloque: con escala cubre los tamanos grandes
+            int const id = n >= 4 ? 211 : n == 2 ? 916 : 917;
+            float const scale = p.cell / CELL * (n >= 4 ? n / 4.f : 1.f);
             std::string extra = kv(121, 1) + kv(21, FIRST_ART_CHANNEL + c) + kv(22, FIRST_ART_CHANNEL + c);
+            if (std::abs(scale - 1.f) > .001f) extra += kv(32, scale);
             if (animated) extra += kv(57, p.firstGroup + static_cast<int>(f));
-            s += object(id, p.x + (x + n / 2.f) * CELL, p.y + (r.h - y - n / 2.f) * CELL, p.layer, extra);
+            s += object(id, p.x + (x + n / 2.f) * p.cell, p.y + (r.h - y - n / 2.f) * p.cell, p.layer, extra);
         });
     }
     if (s.empty()) return s;

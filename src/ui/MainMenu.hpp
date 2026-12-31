@@ -60,6 +60,9 @@ private:
     void tick(float);           // anima la vista previa
     void frame(float delta);    // luces del borde y aparicion del dibujo
     void buildBackdrop();
+    void buildHeader(bool animate);
+    void placeNow(std::vector<al::Raster> const& frames, float fps, float cell);
+    cocos2d::ccColor3B accent() const;
     void burst(cocos2d::CCPoint position);
     void onFont(cocos2d::CCObject* sender);
     void onRedo(cocos2d::CCObject*);
@@ -125,7 +128,7 @@ private:
     void onPower(cocos2d::CCObject* sender);
     void onApplyEffects(cocos2d::CCObject*);
     void onRemoveEffects(cocos2d::CCObject*);
-    void onLimit(cocos2d::CCObject* sender);
+    void onArtSize(cocos2d::CCObject* sender);
     void onGlow(cocos2d::CCObject*);
     void onMenuAnim(cocos2d::CCObject*);
     void onResetButton(cocos2d::CCObject*);
@@ -134,6 +137,8 @@ private:
 
     std::vector<cocos2d::CCNode*> m_content;  // se borran al cambiar de pestana
     int m_tab = Design;
+    cocos2d::CCPoint m_offset;                  // zona de contenido dentro del panel
+    float m_fit = 1.f;                          // escala para que quepa en la pantalla
     int m_lastTab = Design;
     int m_page = 0;
     int m_mixColors = 0;
