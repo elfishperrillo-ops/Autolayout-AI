@@ -1,26 +1,32 @@
-rm .github/workflows/*.yml
-cat > .github/workflows/build.yml <<'EOF'
-name: Build
 
-on: [push, workflow_dispatch]
+name: Compilar Fish utils
+
+on:
+  push:
+  workflow_dispatch:
 
 jobs:
-  build:
+  android64:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
 
-      - name: Build Geode Android mod
-        id: build
+    steps:
+      - name: Descargar proyecto
+        uses: actions/checkout@v4
+
+      - name: Compilar Android64
         uses: geode-sdk/build-geode-mod@main
+        id: build
         with:
           target: Android64
 
-      - name: Upload GEODE artifact
+      - name: Verificar compilación
+        run: |
+          echo "Contenido de salida:"
+          ls -lah "${{ steps.build.outputs.build-output }}"
+
+      - name: Subir mod
         uses: actions/upload-artifact@v4
         with:
-          name: AutoLayoutAI-Android64
+          name: Fish-utils-Android64
           path: ${{ steps.build.outputs.build-output }}
           if-no-files-found: error
-EOF
-git add -A && git commit -m "Compilar codigo nuevo" && git push
