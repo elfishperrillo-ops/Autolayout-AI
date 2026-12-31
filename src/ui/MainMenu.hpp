@@ -4,6 +4,7 @@
 #include <Geode/ui/Popup.hpp>
 #include <Geode/ui/TextInput.hpp>
 #include <filesystem>
+#include <map>
 #include "../core/Art.hpp"
 #include "../core/Core.hpp"
 
@@ -61,6 +62,19 @@ private:
     void buildBackdrop();
     void burst(cocos2d::CCPoint position);
     void onFont(cocos2d::CCObject* sender);
+    void onRedo(cocos2d::CCObject*);
+    void onSymmetry(cocos2d::CCObject*);
+    void onFilled(cocos2d::CCObject*);
+    void onColorPage(cocos2d::CCObject*);
+    void onAdjust(cocos2d::CCObject* sender);
+    void onDither(cocos2d::CCObject*);
+    void onOutline(cocos2d::CCObject*);
+    void onFlipV(cocos2d::CCObject*);
+    void onSpeed(cocos2d::CCObject*);
+    void onLook(cocos2d::CCObject* sender);
+    void onSpin(cocos2d::CCObject* sender);
+    void drawStage();           // pedestal giratorio bajo las figuras 3D
+    void applyTool(int x, int y, bool start);
     bool paint(cocos2d::CCTouch* touch, bool start);
     void report(geode::Result<std::string> const& result);
     void loadImage(std::filesystem::path const& path);
@@ -135,6 +149,9 @@ private:
     int m_lastX = 0, m_lastY = 0;
     bool m_painting = false;
     bool m_grid = false;
+    int m_startX = 0, m_startY = 0;
+    cocos2d::CCDrawNode* m_stage = nullptr;
+    std::map<int, float> m_pills;               // donde estaba cada seleccion
     float m_reveal = 1.f;
     float m_time = 0.f;
     int m_slide = 0;                            // direccion de la transicion

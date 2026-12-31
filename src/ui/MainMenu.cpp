@@ -31,7 +31,10 @@ namespace {
     // Trabajo del usuario: se conserva aunque cierre el menu
     struct Workspace {
         al::Raster canvas{GRID_W, GRID_H};
-        std::vector<al::Raster> undo;
+        std::vector<al::Raster> undo, redo;
+        bool symmetry = false, filled = false;
+        int colorPage = 0;
+        bool flipV = false;
         int tool = 0, brush = 1, color = 48;
 
         al::Gif source;              // imagen o GIF original
@@ -70,6 +73,7 @@ namespace {
     }
 
     void pushUndo() {
+        s_work.redo.clear();
         s_work.undo.push_back(s_work.canvas);
         if (s_work.undo.size() > 20) s_work.undo.erase(s_work.undo.begin());
     }
@@ -260,6 +264,7 @@ void MainMenu::burst(CCPoint position) {
 
 void MainMenu::frame(float delta) {
     m_time += delta;
+    this->drawStage();
     if (m_reveal < 1.f && m_artNode && !m_frames.empty()) {
         m_reveal = std::min(1.f, m_reveal + delta / .45f);
         this->showRaster(m_frames[m_frame % m_frames.size()]);
@@ -309,6 +314,13 @@ CCMenuItemSpriteExtra* MainMenu::press(CCNode* face, CCPoint center, SEL_MenuHan
 // Seleccionado = pastilla blanca con texto oscuro
 void MainMenu::chip(std::string const& title, CCPoint center, CCSize size, bool selected, SEL_MenuHandler callback, int tag) {
     auto face = ui::box(size, 7.f, selected ? ui::color({238, 240, 248}) : ui::color({255, 255, 255}, .09f));
+    auto depth = ui::canvas();
+    ui::rounded(depth, 1.f, -2.f, size.width - 2.f, 8.f, 4.f, ui::color({0, 0, 0}, .28f));
+    face->addChild(depth, -1);
+    auto gloss = ui::canvas();
+    ui::rounded(gloss, 3.f, size.height * .52f, size.width - 6.f, size.height * .42f, 5.f,
+                ui::color({255, 255, 255}, selected ? .55f : .07f));
+    face->addChild(gloss);
     auto name = label(title.c_str(), .62f, size.width - 8.f, selected ? DARK_TEXT : ccc3(225, 228, 240));
     name->setPosition({size.width / 2.f, size.height / 2.f});
     face->addChild(name, 1);
@@ -350,9 +362,30 @@ void MainMenu::segments(char const* title, std::vector<char const*> const& names
     if (title) this->text(title, {center.x, center.y + 17.f}, .5f, SOFT_TEXT, width);
     this->add(ui::box({width + 4.f, 24.f}, 9.f, ui::color({255, 255, 255}, .07f)), center, 3);
     float const each = width / names.size();
-    for (size_t i = 0; i < names.size(); ++i)
-        this->chip(names[i], {center.x - width / 2.f + each * (i + .5f), center.y}, {each - 2.f, 20.f},
-                   static_cast<int>(i) == value, callback, static_cast<int>(i));
+    auto xOf = [&](int i) { return center.x - width / 2.f + each * (i + .5f); };
+    value = std::clamp(value, 0, static_cast<int>(names.size()) - 1);
+
+    // la seleccion se desliza desde donde estaba antes
+    int const key = m_tab * 1000000 + static_cast<int>(center.y) * 1000 + static_cast<int>(center.x);
+    auto const before = m_pills.find(key);
+    float const from = before != m_pills.end() ? before->second : xOf(value);
+    m_pills[key] = xOf(value);
+    auto pill = ui::box({each - 2.f, 20.f}, 7.f, ui::color({238, 240, 248}));
+    this->add(pill, {from, center.y}, 4);
+    if (menuAnimations() && std::abs(from - xOf(value)) > 1.f)
+        pill->runAction(CCEaseBackOut::create(CCMoveTo::create(.28f, {xOf(value), center.y})));
+    else
+        pill->setPosition({xOf(value), center.y});
+
+    for (size_t i = 0; i < names.size(); ++i) {
+        auto face = CCNode::create();
+        face->setContentSize({each - 2.f, 20.f});
+        bool const here = static_cast<int>(i) == value;
+        auto name = label(names[i], .62f, each - 8.f, here ? DARK_TEXT : ccc3(225, 228, 240));
+        name->setPosition({each / 2.f - 1.f, 10.f});
+        face->addChild(name);
+        this->press(face, {xOf(static_cast<int>(i)), center.y}, callback, static_cast<int>(i));
+    }
 }
 
 void MainMenu::swatch(int index, CCPoint center, float size, bool selected, SEL_MenuHandler callback) {
@@ -427,6 +460,28 @@ void MainMenu::artBox(CCPoint center, CCSize size, bool grid) {
     this->add(m_artNode, {0.f, 0.f}, 5);
 }
 
+void MainMenu::drawStage() {
+    if (!m_stage) return;
+    m_stage->clear();
+    float const cx = m_artRect.getMidX(), cy = m_artRect.origin.y + 24.f, t = menuAnimations() ? m_time : 0.f;
+    auto const tone = paletteRgb(al::rampColor(s_work.hue, 5));
+    for (int ring = 0; ring < 3; ++ring) {
+        float const grow = ring == 2 ? std::fmod(t * .6f, 1.f) : 0.f;
+        float const rx = ring == 2 ? 50.f + grow * 70.f : 70.f + ring * 28.f, ry = rx * .16f;
+        float const alpha = ring == 2 ? (1.f - grow) * .7f : .45f - ring * .15f;
+        for (int i = 0; i < 40; ++i) {
+            float const a = i * .15708f, b = (i + 1) * .15708f;
+            m_stage->drawSegment({cx + std::cos(a) * rx, cy + std::sin(a) * ry},
+                                 {cx + std::cos(b) * rx, cy + std::sin(b) * ry}, .6f, ui::color(tone, alpha));
+        }
+    }
+    for (int i = 0; i < 12; ++i) {   // chispas en orbita
+        float const a = t * 1.3f + i * .5236f, lift = std::fmod(t * 22.f + i * 17.f, 90.f);
+        m_stage->drawDot({cx + std::cos(a) * 92.f, cy + std::sin(a) * 15.f + lift}, 1.3f,
+                         ui::color(tone, 1.f - lift / 90.f));
+    }
+}
+
 void MainMenu::showRaster(al::Raster const& r) {
     if (!m_artNode) return;
     m_artNode->clear();
@@ -462,11 +517,12 @@ void MainMenu::showRaster(al::Raster const& r) {
             }
     };
     // 1) sombra y resplandor por debajo
-    runs([&](int, int, int, int color, float left, float right, float top) {
+    bool const light = r.w * r.h <= 6000;   // en imagenes grandes se omiten sombra y brillo
+    if (light) runs([&](int, int, int, int color, float left, float right, float top) {
         float const glow = c * .9f;
         quad(left - glow, top - c - glow, right + glow, top + glow, ui::color(paletteRgb(color), .07f));
     });
-    runs([&](int, int, int, int, float left, float right, float top) {
+    if (light) runs([&](int, int, int, int, float left, float right, float top) {
         quad(left + c * .7f, top - c * 1.7f, right + c * .7f, top - c * .7f, ui::color({0, 0, 0}, .35f));
     });
     // 2) bloques con relieve y borde, como se veran en el nivel
@@ -500,18 +556,27 @@ void MainMenu::refreshArt(bool reveal) {
     if (m_tab == Draw) {
         m_frames.push_back(s_work.canvas);
     } else if (m_tab == Art && !s_work.source.frames.empty()) {
-        int const widths[] = {32, 48, 64, 96};
-        int const width = widths[saved("detail", 1, 3)];
-        int const mode = saved("image-mode", 0, 2);
+        int const widths[] = {32, 48, 64, 96, 128};
+        int const mode = saved("image-mode", 0, 3);
+        al::ImageOptions options;
+        options.width = widths[saved("detail", 1, 4)];
+        options.maxH = 128;
+        options.dither = mode < 2 && !saved("no-dither", 0, 1);
+        options.removeBg = mode == 1;
+        options.brightness = saved("bright", 2, 4) - 2;
+        options.contrast = saved("contrast", 2, 4) - 2;
+        options.saturation = saved("saturation", 2, 4) - 2;
         size_t const total = s_work.source.frames.size();
         size_t const count = std::min<size_t>(total, 8);   // hasta 8 cuadros del GIF
         for (size_t i = 0; i < count; ++i) {
             auto const& data = s_work.source.frames[i * total / count].rgba;
-            auto r = al::fromRGBA(data.data(), s_work.source.w, s_work.source.h, 4, width, 96);
-            if (mode == 1) al::removeBackground(r);
+            auto r = al::fromImage(data.data(), s_work.source.w, s_work.source.h, options);
             if (mode == 2) r = al::sketch(r);
+            if (mode == 3) r = al::neonEdges(r);
+            if (saved("outline", 0, 1)) al::outline(r, al::PALETTE - 1);
             for (int k = 0; k < s_work.rotation; ++k) r = al::rotate90(r);
             if (s_work.mirror) r = al::mirror(r);
+            if (s_work.flipV) r = al::flipVertical(r);
             m_frames.push_back(std::move(r));
         }
     } else if (m_tab == Text) {
@@ -520,7 +585,8 @@ void MainMenu::refreshArt(bool reveal) {
     } else if (m_tab == Solid) {
         int const sizes[] = {24, 36, 52};
         m_frames = al::render3D(static_cast<al::Shape>(s_work.shape), s_work.hue, sizes[s_work.solidSize],
-                                s_work.solidSize == 2 ? 8 : 12);
+                                s_work.solidSize == 2 ? 8 : 12,
+                                static_cast<al::Look>(saved("look", 0, 2)), static_cast<al::Spin>(saved("spin", 0, 2)));
     }
 
     if (!m_frames.empty()) this->showRaster(m_frames.front());
@@ -532,6 +598,7 @@ void MainMenu::refreshArt(bool reveal) {
         auto info = fmt::format("{} {} | {} {}", pieces, tr("piezas", "pieces"), m_frames.size(),
                                 tr("cuadros", "frames"));
         m_info->setString(info.c_str());
+        m_info->setColor(pieces > static_cast<size_t>(aleditor::MAX_OBJECTS) ? ccc3(255, 90, 90) : SOFT_TEXT);
     }
 }
 
@@ -541,24 +608,39 @@ void MainMenu::tick(float) {
     this->showRaster(m_frames[m_frame]);
 }
 
+void MainMenu::applyTool(int x, int y, bool start) {
+    auto& canvas = s_work.canvas;
+    int const color = s_work.tool == 1 ? al::EMPTY : s_work.color;
+    int const copies = s_work.symmetry ? 2 : 1;
+    // las figuras se redibujan desde la copia guardada al empezar
+    if (s_work.tool >= 3 && !start) canvas = s_work.undo.back();
+    for (int i = 0; i < copies; ++i) {
+        auto flip = [&](int v) { return i ? canvas.w - 1 - v : v; };
+        switch (s_work.tool) {
+            case 2: if (start) al::floodFill(canvas, flip(x), y, color); break;
+            case 3: al::brushLine(canvas, flip(m_startX), m_startY, flip(x), y, color, s_work.brush); break;
+            case 4: al::drawRect(canvas, flip(m_startX), m_startY, flip(x), y, color, s_work.brush, s_work.filled); break;
+            case 5: al::drawEllipse(canvas, flip(m_startX), m_startY, flip(x), y, color, s_work.brush, s_work.filled); break;
+            default: al::brushLine(canvas, flip(m_lastX), m_lastY, flip(x), y, color, s_work.brush); break;
+        }
+    }
+}
+
 bool MainMenu::paint(CCTouch* touch, bool start) {
     if (m_tab != Draw || !m_artNode) return false;
     auto const p = m_mainLayer->convertTouchToNodeSpace(touch);
     if (start && !m_artRect.containsPoint(p)) return false;
-    int const x = static_cast<int>(std::floor((p.x - m_artOrigin.x) / m_artCell));
-    int const y = static_cast<int>(std::floor((m_artOrigin.y - p.y) / m_artCell));
+    int x = static_cast<int>(std::floor((p.x - m_artOrigin.x) / m_artCell));
+    int y = static_cast<int>(std::floor((m_artOrigin.y - p.y) / m_artCell));
     if (start) {
         if (!s_work.canvas.inside(x, y)) return false;
         pushUndo();
-        m_lastX = x;
-        m_lastY = y;
+        m_startX = m_lastX = x;
+        m_startY = m_lastY = y;
     }
-    if (s_work.tool == 2) {          // bote de pintura
-        if (start) al::floodFill(s_work.canvas, x, y, s_work.color);
-    } else {
-        int const color = s_work.tool == 1 ? al::EMPTY : s_work.color;
-        al::brushLine(s_work.canvas, m_lastX, m_lastY, x, y, color, s_work.brush);
-    }
+    x = std::clamp(x, 0, s_work.canvas.w - 1);
+    y = std::clamp(y, 0, s_work.canvas.h - 1);
+    this->applyTool(x, y, start);
     m_lastX = x;
     m_lastY = y;
     m_reveal = 1.f;
@@ -620,6 +702,7 @@ void MainMenu::rebuild(bool animate) {
     for (auto node : m_content) node->removeFromParent();
     m_content.clear();
     m_artNode = nullptr;
+    m_stage = nullptr;
     m_info = nullptr;
     m_frames.clear();
     if (!menuAnimations()) animate = false;
@@ -735,24 +818,38 @@ void MainMenu::buildMixer() {
 // ---------- Dibujo ----------
 
 void MainMenu::buildDraw() {
-    this->artBox({172.f, 138.f}, {320.f, 200.f}, true);
+    this->artBox({172.f, 140.f}, {320.f, 204.f}, true);
     constexpr float x = 408.f;
-    char const* tools[] = {tr("Pincel", "Brush"), tr("Borrar", "Erase"), tr("Bote", "Fill")};
-    for (int i = 0; i < 3; ++i)
-        this->chip(tools[i], {x - 44.f + i * 44.f, 228.f}, {42.f, 22.f}, s_work.tool == i, menu_selector(MainMenu::onTool), i);
+    char const* tools[] = {tr("Pincel", "Brush"), tr("Borrar", "Erase"), tr("Bote", "Fill"),
+                           tr("Linea", "Line"), tr("Caja", "Box"), tr("Circulo", "Circle")};
+    for (int i = 0; i < 6; ++i)
+        this->chip(tools[i], {x - 44.f + (i % 3) * 44.f, 248.f - (i / 3) * 22.f}, {42.f, 20.f}, s_work.tool == i,
+                   menu_selector(MainMenu::onTool), i);
     int const brushes[] = {1, 2, 4};
     char const* brushNames[] = {"S", "M", "L"};
     for (int i = 0; i < 3; ++i)
-        this->chip(brushNames[i], {x - 44.f + i * 44.f, 203.f}, {42.f, 20.f}, s_work.brush == brushes[i],
+        this->chip(brushNames[i], {x - 49.f + i * 30.f, 203.f}, {28.f, 19.f}, s_work.brush == brushes[i],
                    menu_selector(MainMenu::onBrush), brushes[i]);
-    for (int i = 0; i < 12; ++i)
-        this->swatch(SWATCHES[i], {x - 48.f + (i % 4) * 32.f, 177.f - (i / 4) * 25.f}, 22.f,
-                     s_work.color == SWATCHES[i], menu_selector(MainMenu::onColor));
-    this->chip(tr("Pintar todo", "Paint all"), {x, 99.f}, {128.f, 21.f}, false, menu_selector(MainMenu::onPaintAll), 0);
-    this->chip(tr("Deshacer", "Undo"), {x - 33.f, 74.f}, {62.f, 21.f}, false, menu_selector(MainMenu::onUndo), 0);
-    this->chip(tr("Limpiar", "Clear"), {x + 33.f, 74.f}, {62.f, 21.f}, false, menu_selector(MainMenu::onClear), 0);
-    this->chip(tr("Colocar", "Place"), {x, 44.f}, {128.f, 28.f}, true, menu_selector(MainMenu::onPlace), 0);
-    this->chip(tr("Quitar arte", "Remove art"), {x, 17.f}, {128.f, 20.f}, false, menu_selector(MainMenu::onRemoveArt), 0);
+    this->chip(tr("Simet", "Mirror"), {x + 45.f, 203.f}, {38.f, 19.f}, s_work.symmetry, menu_selector(MainMenu::onSymmetry), 0);
+
+    // paleta: la primera pagina son los basicos, las demas recorren los 112 colores
+    int const pages = 1 + (al::COLORS + 11) / 12;
+    s_work.colorPage %= pages;
+    for (int i = 0; i < 12; ++i) {
+        int const index = s_work.colorPage == 0 ? SWATCHES[i] : (s_work.colorPage - 1) * 12 + i;
+        if (index >= al::COLORS) break;
+        this->swatch(index, {x - 45.f + (i % 4) * 30.f, 181.f - (i / 4) * 22.f}, 19.f, s_work.color == index,
+                     menu_selector(MainMenu::onColor));
+    }
+    this->chip(fmt::format("{} {}/{} >", tr("Colores", "Colors"), s_work.colorPage + 1, pages), {x, 113.f},
+               {128.f, 18.f}, false, menu_selector(MainMenu::onColorPage), 0);
+    this->chip(tr("Relleno", "Filled"), {x - 33.f, 91.f}, {62.f, 20.f}, s_work.filled, menu_selector(MainMenu::onFilled), 0);
+    this->chip(tr("Pintar todo", "Paint all"), {x + 33.f, 91.f}, {62.f, 20.f}, false, menu_selector(MainMenu::onPaintAll), 0);
+    this->chip(tr("Atras", "Undo"), {x - 44.f, 68.f}, {42.f, 20.f}, false, menu_selector(MainMenu::onUndo), 0);
+    this->chip(tr("Rehacer", "Redo"), {x, 68.f}, {42.f, 20.f}, false, menu_selector(MainMenu::onRedo), 0);
+    this->chip(tr("Limpiar", "Clear"), {x + 44.f, 68.f}, {42.f, 20.f}, false, menu_selector(MainMenu::onClear), 0);
+    this->chip(tr("Colocar", "Place"), {x, 40.f}, {128.f, 27.f}, true, menu_selector(MainMenu::onPlace), 0);
+    this->chip(tr("Quitar arte", "Remove art"), {x, 14.f}, {128.f, 18.f}, false, menu_selector(MainMenu::onRemoveArt), 0);
     m_info = label("", .5f, 310.f, SOFT_TEXT);
     this->add(m_info, {172.f, 20.f}, 6);
     this->refreshArt();
@@ -761,22 +858,35 @@ void MainMenu::buildDraw() {
 // ---------- Arte: imagenes y GIF ----------
 
 void MainMenu::buildArt() {
-    this->artBox({160.f, 138.f}, {296.f, 200.f});
+    this->artBox({160.f, 140.f}, {296.f, 204.f});
     if (s_work.source.frames.empty())
-        this->text(tr("Elige una imagen PNG, JPG o GIF", "Pick a PNG, JPG or GIF"), {160.f, 138.f}, .65f, {255, 255, 255}, 270.f);
+        this->text(tr("Elige una imagen PNG, JPG o GIF", "Pick a PNG, JPG or GIF"), {160.f, 140.f}, .65f, {255, 255, 255}, 270.f);
     constexpr float x = 394.f;
-    this->chip(tr("Elegir imagen o GIF", "Pick image or GIF"), {x, 230.f}, {150.f, 26.f}, true,
+    this->chip(tr("Elegir imagen o GIF", "Pick image or GIF"), {x, 248.f}, {150.f, 26.f}, true,
                menu_selector(MainMenu::onPickImage), 0);
-    this->segments(nullptr, {tr("Llenar", "Fill"), tr("Sin fondo", "No bg"), tr("Boceto", "Sketch")},
-                   saved("image-mode", 0, 2), {x, 200.f}, 156.f, menu_selector(MainMenu::onImageMode));
-    this->segments(tr("Detalle", "Detail"), {"32", "48", "64", "96"}, saved("detail", 1, 3), {x, 162.f}, 156.f,
+    this->segments(nullptr, {tr("Llenar", "Fill"), tr("Sin fondo", "No bg"), tr("Boceto", "Sketch"), "Neon"},
+                   saved("image-mode", 0, 3), {x, 221.f}, 156.f, menu_selector(MainMenu::onImageMode));
+    this->segments(tr("Detalle", "Detail"), {"32", "48", "64", "96", "128"}, saved("detail", 1, 4), {x, 187.f}, 156.f,
                    menu_selector(MainMenu::onImageDetail));
-    this->chip(tr("Rotar", "Rotate"), {x - 39.f, 130.f}, {74.f, 23.f}, false, menu_selector(MainMenu::onRotate), 0);
-    this->chip(tr("Espejo", "Mirror"), {x + 39.f, 130.f}, {74.f, 23.f}, s_work.mirror, menu_selector(MainMenu::onMirror), 0);
-    this->segments(tr("Velocidad del GIF (fps)", "GIF speed (fps)"), {"4", "8", "12"}, saved("fps", 1, 2),
-                   {x, 90.f}, 156.f, menu_selector(MainMenu::onFps));
-    this->chip(tr("Colocar", "Place"), {x, 46.f}, {150.f, 30.f}, true, menu_selector(MainMenu::onPlace), 0);
-    this->chip(tr("Quitar arte", "Remove art"), {x, 17.f}, {150.f, 20.f}, false, menu_selector(MainMenu::onRemoveArt), 0);
+    char const* adjust[] = {tr("Brillo", "Brightness"), tr("Contraste", "Contrast"), tr("Color", "Saturation")};
+    char const* keys[] = {"bright", "contrast", "saturation"};
+    for (int i = 0; i < 3; ++i) {
+        float const y = 163.f - i * 22.f;
+        this->chip("-", {x - 62.f, y}, {28.f, 19.f}, false, menu_selector(MainMenu::onAdjust), i * 2);
+        this->text(fmt::format("{} {:+}", adjust[i], saved(keys[i], 2, 4) - 2).c_str(), {x, y}, .55f, {225, 228, 240}, 90.f);
+        this->chip("+", {x + 62.f, y}, {28.f, 19.f}, false, menu_selector(MainMenu::onAdjust), i * 2 + 1);
+    }
+    int const speeds[] = {4, 8, 12};
+    this->chip(tr("Tramado", "Dither"), {x - 52.f, 95.f}, {50.f, 20.f}, !saved("no-dither", 0, 1),
+               menu_selector(MainMenu::onDither), 0);
+    this->chip(tr("Borde", "Outline"), {x, 95.f}, {50.f, 20.f}, saved("outline", 0, 1), menu_selector(MainMenu::onOutline), 0);
+    this->chip(fmt::format("{} fps", speeds[saved("fps", 1, 2)]), {x + 52.f, 95.f}, {50.f, 20.f}, false,
+               menu_selector(MainMenu::onSpeed), 0);
+    this->chip(tr("Rotar", "Rotate"), {x - 52.f, 72.f}, {50.f, 20.f}, false, menu_selector(MainMenu::onRotate), 0);
+    this->chip(tr("Espejo", "Mirror"), {x, 72.f}, {50.f, 20.f}, s_work.mirror, menu_selector(MainMenu::onMirror), 0);
+    this->chip(tr("Voltear", "Flip"), {x + 52.f, 72.f}, {50.f, 20.f}, s_work.flipV, menu_selector(MainMenu::onFlipV), 0);
+    this->chip(tr("Colocar", "Place"), {x, 43.f}, {150.f, 28.f}, true, menu_selector(MainMenu::onPlace), 0);
+    this->chip(tr("Quitar arte", "Remove art"), {x, 16.f}, {150.f, 19.f}, false, menu_selector(MainMenu::onRemoveArt), 0);
     m_info = label("", .5f, 290.f, SOFT_TEXT);
     this->add(m_info, {160.f, 20.f}, 6);
     this->refreshArt();
@@ -818,22 +928,32 @@ void MainMenu::buildText() {
 // ---------- 3D ----------
 
 void MainMenu::buildSolid() {
-    this->artBox({160.f, 138.f}, {296.f, 208.f});
+    this->artBox({160.f, 140.f}, {296.f, 208.f});
+    m_stage = ui::canvas();
+    this->add(m_stage, {0.f, 0.f}, 4);
     constexpr float x = 394.f;
     char const* shapes[] = {tr("Cubo", "Cube"), tr("Piramide", "Pyramid"), tr("Esfera", "Sphere"),
-                            tr("Diamante", "Diamond"), tr("Gema", "Gem"), tr("Estrella", "Star"), tr("Dona", "Torus")};
+                            tr("Diamante", "Diamond"), tr("Gema", "Gem"), tr("Estrella", "Star"), tr("Dona", "Torus"),
+                            tr("Corazon", "Heart"), tr("Cristal", "Crystal"), tr("Planeta", "Planet"), tr("Nudo", "Knot")};
     for (int i = 0; i < static_cast<int>(al::Shape::Count); ++i)
-        this->chip(shapes[i], {x - 39.f + (i % 2) * 78.f, 236.f - (i / 2) * 24.f}, {74.f, 21.f}, s_work.shape == i,
+        this->chip(shapes[i], {x - 52.f + (i % 3) * 52.f, 248.f - (i / 3) * 21.f}, {50.f, 19.f}, s_work.shape == i,
                    menu_selector(MainMenu::onShape), i);
     int const hues[] = {50, 11, 60, 8, 34, 42};
     for (int i = 0; i < al::HUES; ++i)
-        this->swatch(hues[i], {x - 65.f + i * 26.f, 134.f}, 21.f, s_work.hue == i, menu_selector(MainMenu::onColor));
-    this->segments(tr("Tamano", "Size"), {"S", "M", "L"}, s_work.solidSize, {x, 95.f}, 156.f,
+        this->swatch(hues[i], {x - 65.f + i * 26.f, 162.f}, 20.f, s_work.hue == i, menu_selector(MainMenu::onColor));
+    this->segments(nullptr, {tr("Solido", "Solid"), tr("Alambre", "Wire"), "Neon"}, saved("look", 0, 2),
+                   {x, 138.f}, 156.f, menu_selector(MainMenu::onLook));
+    this->segments(nullptr, {tr("Giro", "Turn"), tr("Voltea", "Flip"), tr("Libre", "Free")}, saved("spin", 0, 2),
+                   {x, 112.f}, 156.f, menu_selector(MainMenu::onSpin));
+    this->segments(nullptr, {"S", "M", "L"}, s_work.solidSize, {x - 27.f, 86.f}, 102.f,
                    menu_selector(MainMenu::onSolidSize));
+    int const speeds[] = {4, 8, 12};
+    this->chip(fmt::format("{} fps", speeds[saved("fps", 1, 2)]), {x + 54.f, 86.f}, {46.f, 20.f}, false,
+               menu_selector(MainMenu::onSpeed), 0);
     this->chip(tr("Colocar 3D", "Place 3D"), {x, 52.f}, {150.f, 30.f}, true, menu_selector(MainMenu::onPlace), 0);
     this->chip(tr("Quitar arte", "Remove art"), {x, 19.f}, {150.f, 20.f}, false, menu_selector(MainMenu::onRemoveArt), 0);
     m_info = label("", .5f, 290.f, SOFT_TEXT);
-    this->add(m_info, {160.f, 20.f}, 6);
+    this->add(m_info, {160.f, 16.f}, 6);
     this->refreshArt();
 }
 
@@ -925,6 +1045,15 @@ AL_BAR(onPower, "power")
 AL_FLIP(onShip, "no-ship")
 AL_FLIP(onUfo, "no-ufo")
 AL_FLIP(onGlow, "no-glow")
+AL_FLIP(onDither, "no-dither")
+AL_FLIP(onOutline, "outline")
+AL_BAR(onLook, "look")
+AL_BAR(onSpin, "spin")
+AL_WORK(onSymmetry, s_work.symmetry = !s_work.symmetry)
+AL_WORK(onFilled, s_work.filled = !s_work.filled)
+AL_WORK(onColorPage, ++s_work.colorPage)
+AL_WORK(onFlipV, s_work.flipV = !s_work.flipV)
+AL_WORK(onSpeed, saveValue("fps", (saved("fps", 1, 2) + 1) % 3))
 AL_WORK(onTool, s_work.tool = sender->getTag())
 AL_WORK(onBrush, s_work.brush = sender->getTag())
 AL_WORK(onRotate, s_work.rotation = (s_work.rotation + 1) % 4)
@@ -962,9 +1091,25 @@ void MainMenu::onPaintAll(CCObject*) {
 
 void MainMenu::onUndo(CCObject*) {
     if (s_work.undo.empty()) return;
+    s_work.redo.push_back(s_work.canvas);
     s_work.canvas = s_work.undo.back();
     s_work.undo.pop_back();
     this->refreshArt(false);
+}
+
+void MainMenu::onRedo(CCObject*) {
+    if (s_work.redo.empty()) return;
+    s_work.undo.push_back(s_work.canvas);
+    s_work.canvas = s_work.redo.back();
+    s_work.redo.pop_back();
+    this->refreshArt(false);
+}
+
+void MainMenu::onAdjust(CCObject* sender) {
+    char const* keys[] = {"bright", "contrast", "saturation"};
+    int const tag = sender->getTag();
+    saveValue(keys[tag / 2], std::clamp(saved(keys[tag / 2], 2, 4) + (tag % 2 ? 1 : -1), 0, 4));
+    AL_REFRESH();
 }
 
 void MainMenu::onClear(CCObject*) {
@@ -1008,6 +1153,7 @@ void MainMenu::loadImage(std::filesystem::path const& path) {
     s_work.source = std::move(loaded);
     s_work.rotation = 0;
     s_work.mirror = false;
+    s_work.flipV = false;
     this->rebuild(false);
 }
 
@@ -1019,7 +1165,7 @@ void MainMenu::onPickImage(CCObject*) {
 
 void MainMenu::onPlace(CCObject*) {
     float const speeds[] = {4.f, 8.f, 12.f};
-    float const fps = m_tab == Art ? speeds[saved("fps", 1, 2)] : 8.f;
+    float const fps = m_tab == Art || m_tab == Solid ? speeds[saved("fps", 1, 2)] : 8.f;
     this->report(aleditor::placeArt(m_frames, fps));
 }
 

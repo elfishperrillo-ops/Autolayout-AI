@@ -241,6 +241,70 @@ namespace {
                 for (int j = 0; j < 18; ++j)
                     polygon(m, {at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)}, (i / 5) % 2);
             m.period = 2 * PI / 3;
+        } else if (s == Shape::Heart) {
+            std::vector<Vec> rim;
+            for (int i = 0; i < 40; ++i) {
+                float const t = i * 2 * PI / 40, sn = std::sin(t);
+                rim.push_back({1.5f * sn * sn * sn,
+                               (13 * std::cos(t) - 5 * std::cos(2 * t) - 2 * std::cos(3 * t) - std::cos(4 * t)) * .092f + .2f, 0});
+            }
+            auto mid = [](Vec a, float z) { return Vec{a.x * .6f, a.y * .6f + .05f, z}; };
+            for (int i = 0; i < 40; ++i) {   // dos anillos para que se vea inflado
+                Vec const a = rim[i], b = rim[(i + 1) % 40];
+                for (float side : {1.f, -1.f}) {
+                    polygon(m, {a, b, mid(b, .42f * side), mid(a, .42f * side)});
+                    polygon(m, {mid(a, .42f * side), mid(b, .42f * side), {0, .1f, .6f * side}});
+                }
+            }
+            m.period = PI;
+        } else if (s == Shape::Crystal) {
+            auto at = [](int i, float y) {
+                float const a = i * PI / 3;
+                return Vec{.75f * std::cos(a), y, .75f * std::sin(a)};
+            };
+            for (int i = 0; i < 6; ++i) {
+                polygon(m, {at(i, -.8f), at(i + 1, -.8f), at(i + 1, .8f), at(i, .8f)});
+                polygon(m, {at(i, .8f), at(i + 1, .8f), {0, 1.6f, 0}});
+                polygon(m, {at(i + 1, -.8f), at(i, -.8f), {0, -1.6f, 0}});
+            }
+            m.period = PI / 3;
+        } else if (s == Shape::Planet) {
+            auto at = [](int i, int j) {
+                float const u = i * 2 * PI / 24, v = -PI / 2 + j * PI / 14;
+                return Vec{std::cos(v) * std::cos(u), std::sin(v), std::cos(v) * std::sin(u)};
+            };
+            for (int i = 0; i < 24; ++i)
+                for (int j = 0; j < 14; ++j)
+                    polygon(m, {at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)}, (i / 4) % 2);
+            auto ring = [](int i, float radius) {
+                float const u = i * 2 * PI / 36, x = radius * std::cos(u), z = radius * std::sin(u);
+                return Vec{x, x * .22f, z};
+            };
+            for (int i = 0; i < 36; ++i)
+                polygon(m, {ring(i, 1.35f), ring(i + 1, 1.35f), ring(i + 1, 1.7f), ring(i, 1.7f)}, (i / 3) % 2);
+            m.period = 2 * PI / 3;
+        } else if (s == Shape::Knot) {
+            auto core = [](float t) {
+                float const r = .95f + .4f * std::cos(3 * t);
+                return Vec{r * std::cos(2 * t), r * std::sin(2 * t), .5f * std::sin(3 * t)};
+            };
+            auto at = [&](int i, int j) {
+                float const t = i * 2 * PI / 90, v = j * 2 * PI / 9;
+                Vec const p = core(t), q = core(t + .02f);
+                Vec d{q.x - p.x, q.y - p.y, q.z - p.z};
+                float const dl = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+                d = {d.x / dl, d.y / dl, d.z / dl};
+                Vec n{d.y, -d.x, 0};
+                float const nl = std::max(1e-4f, std::sqrt(n.x * n.x + n.y * n.y));
+                n = {n.x / nl, n.y / nl, 0};
+                Vec const b{d.y * n.z - d.z * n.y, d.z * n.x - d.x * n.z, d.x * n.y - d.y * n.x};
+                float const cv = .24f * std::cos(v), sv = .24f * std::sin(v);
+                return Vec{p.x + n.x * cv + b.x * sv, p.y + n.y * cv + b.y * sv, p.z + n.z * cv + b.z * sv};
+            };
+            for (int i = 0; i < 90; ++i)
+                for (int j = 0; j < 9; ++j)
+                    polygon(m, {at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)}, (i / 9) % 2);
+            m.period = 2 * PI / 3;
         } else {   // dona
             auto at = [](int i, int j) {
                 float const u = i * 2 * PI / 36, v = j * 2 * PI / 16, r = 1.12f + .48f * std::cos(v);
@@ -328,6 +392,189 @@ int fillHoles(Raster& r, int color) {
     for (size_t i = 0; i < r.cells.size(); ++i)
         if (r.cells[i] == EMPTY && !outside[i]) { r.cells[i] = static_cast<int8_t>(color); ++filled; }
     return filled;
+}
+
+void drawRect(Raster& r, int x0, int y0, int x1, int y1, int color, int size, bool filled) {
+    if (x0 > x1) std::swap(x0, x1);
+    if (y0 > y1) std::swap(y0, y1);
+    if (filled) {
+        for (int y = y0; y <= y1; ++y)
+            for (int x = x0; x <= x1; ++x) r.set(x, y, color);
+        return;
+    }
+    brushLine(r, x0, y0, x1, y0, color, size);
+    brushLine(r, x1, y0, x1, y1, color, size);
+    brushLine(r, x1, y1, x0, y1, color, size);
+    brushLine(r, x0, y1, x0, y0, color, size);
+}
+
+void drawEllipse(Raster& r, int x0, int y0, int x1, int y1, int color, int size, bool filled) {
+    float const cx = (x0 + x1) / 2.f, cy = (y0 + y1) / 2.f;
+    float const rx = std::abs(x1 - x0) / 2.f, ry = std::abs(y1 - y0) / 2.f;
+    if (filled) {
+        for (int y = std::min(y0, y1); y <= std::max(y0, y1); ++y)
+            for (int x = std::min(x0, x1); x <= std::max(x0, x1); ++x) {
+                float const dx = (x - cx) / (rx + .5f), dy = (y - cy) / (ry + .5f);
+                if (dx * dx + dy * dy <= 1.f) r.set(x, y, color);
+            }
+        return;
+    }
+    int const steps = std::max(8, static_cast<int>((rx + ry) * 4));
+    int px = static_cast<int>(std::lround(cx + rx)), py = static_cast<int>(std::lround(cy));
+    for (int i = 1; i <= steps; ++i) {
+        float const a = i * 2 * PI / steps;
+        int const x = static_cast<int>(std::lround(cx + rx * std::cos(a)));
+        int const y = static_cast<int>(std::lround(cy + ry * std::sin(a)));
+        brushLine(r, px, py, x, y, color, size);
+        px = x;
+        py = y;
+    }
+}
+
+namespace {
+    // el color mas parecido de los 112, pesando como ve el ojo
+    int closest(float r, float g, float b) {
+        static auto const table = [] {
+            std::array<Color8, COLORS> t{};
+            for (int i = 0; i < COLORS; ++i) t[i] = paletteColor(i);
+            return t;
+        }();
+        int best = 0;
+        float score = 1e12f;
+        for (int i = 0; i < COLORS; ++i) {
+            float const dr = r - table[i].r, dg = g - table[i].g, db = b - table[i].b;
+            float const d = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
+            if (d < score) { score = d; best = i; }
+        }
+        return best;
+    }
+}
+
+Raster fromImage(uint8_t const* data, int w, int h, ImageOptions const& o) {
+    if (!data || w <= 0 || h <= 0 || o.width <= 0) return {};
+    int cols = std::min(o.width, w);
+    int rows = std::max(1, cols * h / w);
+    if (rows > o.maxH) { rows = o.maxH; cols = std::max(1, rows * w / h); }
+    std::vector<std::array<float, 3>> px(static_cast<size_t>(cols) * rows);
+    std::vector<bool> solid(px.size(), false);
+    for (int y = 0; y < rows; ++y)
+        for (int x = 0; x < cols; ++x) {
+            int const x0 = x * w / cols, x1 = std::max(x0 + 1, (x + 1) * w / cols);
+            int const y0 = y * h / rows, y1 = std::max(y0 + 1, (y + 1) * h / rows);
+            float sum[3] = {0, 0, 0};
+            long count = 0, total = 0;
+            for (int j = y0; j < y1; ++j)
+                for (int i = x0; i < x1; ++i) {
+                    auto p = data + (static_cast<size_t>(j) * w + i) * 4;
+                    ++total;
+                    if (p[3] < 128) continue;
+                    ++count;
+                    for (int c = 0; c < 3; ++c) sum[c] += p[c];
+                }
+            if (count * 2 < total) continue;
+            size_t const at = static_cast<size_t>(y) * cols + x;
+            solid[at] = true;
+            for (int c = 0; c < 3; ++c) px[at][c] = sum[c] / count;
+        }
+
+    if (o.removeBg && solid[0]) {
+        auto const bg = px[0];
+        std::vector<std::pair<int, int>> stack;
+        for (int x = 0; x < cols; ++x) { stack.push_back({x, 0}); stack.push_back({x, rows - 1}); }
+        for (int y = 0; y < rows; ++y) { stack.push_back({0, y}); stack.push_back({cols - 1, y}); }
+        while (!stack.empty()) {
+            auto [x, y] = stack.back();
+            stack.pop_back();
+            if (x < 0 || y < 0 || x >= cols || y >= rows) continue;
+            size_t const at = static_cast<size_t>(y) * cols + x;
+            if (!solid[at]) continue;
+            float const dr = px[at][0] - bg[0], dg = px[at][1] - bg[1], db = px[at][2] - bg[2];
+            if (dr * dr + dg * dg + db * db > 48 * 48) continue;
+            solid[at] = false;
+            stack.push_back({x + 1, y});
+            stack.push_back({x - 1, y});
+            stack.push_back({x, y + 1});
+            stack.push_back({x, y - 1});
+        }
+    }
+
+    float const contrast = 1.f + o.contrast * .22f, saturation = 1.f + o.saturation * .3f;
+    for (auto& p : px) {
+        float const grey = .3f * p[0] + .59f * p[1] + .11f * p[2];
+        for (auto& v : p) {
+            v = grey + (v - grey) * saturation;
+            v = (v - 128) * contrast + 128 + o.brightness * 28;
+            v = std::clamp(v, 0.f, 255.f);
+        }
+    }
+
+    Raster out(cols, rows);
+    for (int y = 0; y < rows; ++y)
+        for (int x = 0; x < cols; ++x) {
+            size_t const at = static_cast<size_t>(y) * cols + x;
+            if (!solid[at]) continue;
+            auto const want = px[at];
+            int const color = closest(want[0], want[1], want[2]);
+            out.set(x, y, color);
+            if (!o.dither) continue;
+            // Floyd-Steinberg suavizado para no llenar todo de puntos sueltos
+            auto const got = paletteColor(color);
+            float const diff[3] = {want[0] - got.r, want[1] - got.g, want[2] - got.b};
+            auto spread = [&](int i, int j, float part) {
+                if (i < 0 || i >= cols || j >= rows) return;
+                auto& p = px[static_cast<size_t>(j) * cols + i];
+                for (int c = 0; c < 3; ++c) p[c] = std::clamp(p[c] + diff[c] * part * .8f, 0.f, 255.f);
+            };
+            spread(x + 1, y, 7 / 16.f);
+            spread(x - 1, y + 1, 3 / 16.f);
+            spread(x, y + 1, 5 / 16.f);
+            spread(x + 1, y + 1, 1 / 16.f);
+        }
+    return out;
+}
+
+Raster neonEdges(Raster const& r) {
+    Raster out(r.w, r.h);
+    auto light = [](int c) {
+        auto const k = paletteColor(c);
+        return .3f * k.r + .59f * k.g + .11f * k.b;
+    };
+    for (int y = 0; y < r.h; ++y)
+        for (int x = 0; x < r.w; ++x) {
+            int const c = r.get(x, y);
+            if (c == EMPTY) continue;
+            auto differs = [&](int i, int j) {
+                int const n = r.get(i, j);
+                if (n == EMPTY) return true;
+                auto const a = paletteColor(c), b = paletteColor(n);
+                int const dr = a.r - b.r, dg = a.g - b.g, db = a.b - b.b;
+                // solo marca el lado claro para que la linea no salga doble
+                return dr * dr + dg * dg + db * db > 90 * 90 && light(c) >= light(n);
+            };
+            if (!differs(x + 1, y) && !differs(x - 1, y) && !differs(x, y + 1) && !differs(x, y - 1)) continue;
+            auto const k = paletteColor(c);
+            float const top = static_cast<float>(std::max({k.r, k.g, k.b, 1}));
+            out.set(x, y, closest(k.r * 255 / top, k.g * 255 / top, k.b * 255 / top));
+        }
+    return out;
+}
+
+void outline(Raster& r, int color) {
+    auto const before = r;
+    for (int y = 0; y < r.h; ++y)
+        for (int x = 0; x < r.w; ++x) {
+            if (before.get(x, y) != EMPTY) continue;
+            if (before.get(x + 1, y) != EMPTY || before.get(x - 1, y) != EMPTY ||
+                before.get(x, y + 1) != EMPTY || before.get(x, y - 1) != EMPTY)
+                r.set(x, y, color);
+        }
+}
+
+Raster flipVertical(Raster const& r) {
+    Raster out(r.w, r.h);
+    for (int y = 0; y < r.h; ++y)
+        for (int x = 0; x < r.w; ++x) out.set(x, r.h - 1 - y, r.get(x, y));
+    return out;
 }
 
 Raster fromRGBA(uint8_t const* data, int w, int h, int channels, int targetW, int maxH) {
@@ -460,17 +707,32 @@ Raster textRaster(std::string const& text, bool bold, bool italic, int scale, in
     return out;
 }
 
-std::vector<Raster> render3D(Shape shape, int hue, int size, int frames) {
+std::vector<Raster> render3D(Shape shape, int hue, int size, int frames, Look look, Spin spin) {
     auto const m = model(shape);
     size = std::clamp(size, 12, 64);
     frames = std::clamp(frames, 1, 16);
     hue = std::clamp(hue, 0, HUES - 1);
-    bool const smooth = shape == Shape::Sphere || shape == Shape::Torus;
+    bool const smooth = shape == Shape::Sphere || shape == Shape::Torus || shape == Shape::Heart ||
+                        shape == Shape::Planet || shape == Shape::Knot;
     std::vector<Raster> out;
     for (int f = 0; f < frames; ++f) {
-        float const a = m.period * f / frames;
+        // voltear y libre dan la vuelta completa para que el bucle no salte
+        float const a = (spin == Spin::Turn ? m.period : 2 * PI) * f / frames;
         auto turn = [&](Vec v) {
             float tilt = .45f;
+            if (spin == Spin::Turn && shape == Shape::Knot) {   // de frente se ve el trebol
+                v = {v.x * std::cos(a) - v.y * std::sin(a), v.x * std::sin(a) + v.y * std::cos(a), v.z};
+                return Vec{v.x, v.y * .94f - v.z * .34f, v.y * .34f + v.z * .94f};
+            }
+            if (spin == Spin::Flip) {
+                v = {v.x, v.y * std::cos(a) - v.z * std::sin(a), v.y * std::sin(a) + v.z * std::cos(a)};
+                return Vec{v.x * .92f + v.z * .39f, v.y, -v.x * .39f + v.z * .92f};
+            }
+            if (spin == Spin::Free) {
+                v = {v.x * std::cos(a) - v.y * std::sin(a), v.x * std::sin(a) + v.y * std::cos(a), v.z};
+                v = {v.x * std::cos(a) + v.z * std::sin(a), v.y, -v.x * std::sin(a) + v.z * std::cos(a)};
+                return Vec{v.x, v.y * .9f - v.z * .43f, v.y * .43f + v.z * .9f};
+            }
             if (shape == Shape::Torus) {   // la dona da vueltas sobre si misma
                 v = {v.x, v.y * std::cos(a) - v.z * std::sin(a), v.y * std::sin(a) + v.z * std::cos(a)};
                 return Vec{v.x * .96f + v.z * .28f, v.y, -v.x * .28f + v.z * .96f};
@@ -483,7 +745,7 @@ std::vector<Raster> render3D(Shape shape, int hue, int size, int frames) {
         Raster r(size, size);
         std::vector<float> depth(r.cells.size(), -1e9f);
         std::vector<int> face(r.cells.size(), -1);
-        float const k = size * .29f;
+        float const k = size * (shape == Shape::Planet || shape == Shape::Knot ? .27f : .29f);
         for (size_t t = 0; t < m.tris.size(); ++t) {
             Vec const p = turn(m.tris[t][0]), q = turn(m.tris[t][1]), w = turn(m.tris[t][2]);
             Vec n{(q.y - p.y) * (w.z - p.z) - (q.z - p.z) * (w.y - p.y),
@@ -521,7 +783,37 @@ std::vector<Raster> render3D(Shape shape, int hue, int size, int frames) {
                     face[i] = m.face[t];
                 }
         }
-        if (!smooth) {   // aristas luminosas
+        if (look != Look::Solid) {
+            // silueta, cambios de profundidad y aristas (o las bandas en figuras redondas)
+            auto group = [&](int x, int y) {
+                if (!r.inside(x, y) || face[y * size + x] < 0) return -1;
+                int const id = face[y * size + x];
+                if (!smooth) return id;
+                return shape == Shape::Torus || shape == Shape::Knot ? id / 27 : id / 42;
+            };
+            Raster lines(size, size);
+            for (int y = 0; y < size; ++y)
+                for (int x = 0; x < size; ++x) {
+                    int const here = group(x, y);
+                    if (here < 0) continue;
+                    bool const rim = group(x - 1, y) < 0 || group(x, y - 1) < 0 || group(x + 1, y) < 0 ||
+                                     group(x, y + 1) < 0;
+                    if (rim || group(x + 1, y) != here || group(x, y + 1) != here)
+                        lines.set(x, y, rampColor(hue, rim ? 6 : 5));
+                }
+            if (look == Look::Neon) {   // halo tenue y nucleo casi blanco
+                Raster glow = lines;
+                outline(glow, rampColor(hue, 3));
+                for (int y = 0; y < size; ++y)
+                    for (int x = 0; x < size; ++x) {
+                        if (lines.get(x, y) != EMPTY) glow.set(x, y, rampColor(hue, 7));
+                        else if (glow.get(x, y) == EMPTY && face[y * size + x] >= 0) glow.set(x, y, rampColor(hue, 0));
+                    }
+                r = std::move(glow);
+            } else {
+                r = std::move(lines);
+            }
+        } else if (!smooth) {   // aristas luminosas
             auto const at = [&](int x, int y) { return r.inside(x, y) ? face[y * size + x] : -1; };
             std::vector<std::pair<int, int>> edges;
             for (int y = 0; y < size; ++y)

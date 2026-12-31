@@ -42,6 +42,32 @@ int main(int argc, char** argv) {
             assert(!textRaster("WWWWWWWWWWWWWWWW", true, true, scale, 63, Font(f)).blank());
         }
 
+    for (int s = 0; s < int(Shape::Count); ++s)
+        for (int look = 0; look < int(Look::Count); ++look)
+            for (int spin = 0; spin < int(Spin::Count); ++spin)
+                for (int size : {24, 52})
+                    for (auto const& fr : render3D(Shape(s), 0, size, 8, Look(look), Spin(spin))) assert(!fr.blank());
+
+    std::vector<uint8_t> rgba(200 * 150 * 4);
+    for (size_t i = 0; i < rgba.size(); ++i) rgba[i] = i % 4 == 3 ? 255 : static_cast<uint8_t>(i * 7 / 13);
+    for (int adjust = -2; adjust <= 2; ++adjust) {
+        ImageOptions o;
+        o.width = 128;
+        o.maxH = 128;
+        o.removeBg = adjust > 0;
+        o.brightness = o.contrast = o.saturation = adjust;
+        auto img = fromImage(rgba.data(), 200, 150, o);
+        assert(img.w == 128 && img.h == 96);
+        outline(img, 63);
+        neonEdges(img);
+        assert(flipVertical(flipVertical(img)).cells == img.cells);
+    }
+    Raster shape(30, 30);
+    drawRect(shape, 25, 25, 2, 2, 5, 1, false);
+    drawEllipse(shape, -5, -5, 40, 40, 5, 4, false);
+    drawEllipse(shape, 10, 10, 10, 10, 6, 1, true);
+    assert(shape.get(10, 10) == 6);
+
     std::vector<Raster> shapes{text};
     for (int s = 0; s < int(Shape::Count); ++s) {
         auto frames = render3D(Shape(s), s, 40, 8);

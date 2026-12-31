@@ -34,6 +34,19 @@ struct Raster {
 void brushLine(Raster&, int x0, int y0, int x1, int y1, int color, int size);
 void floodFill(Raster&, int x, int y, int color);
 int fillHoles(Raster&, int color);                 // pinta todos los huecos cerrados
+void drawRect(Raster&, int x0, int y0, int x1, int y1, int color, int size, bool filled);
+void drawEllipse(Raster&, int x0, int y0, int x1, int y1, int color, int size, bool filled);
+
+struct ImageOptions {
+    int width = 48, maxH = 96;
+    bool dither = true;          // mezcla puntos para imitar mas colores
+    bool removeBg = false;       // quita el color de la esquina (con tolerancia)
+    int brightness = 0, contrast = 0, saturation = 0;   // -2..2
+};
+Raster fromImage(uint8_t const* rgba, int w, int h, ImageOptions const&);
+Raster neonEdges(Raster const&);                   // bordes con su color sobre vacio
+void outline(Raster&, int color);                  // contorno alrededor de la figura
+Raster flipVertical(Raster const&);
 Raster fromRGBA(uint8_t const* data, int w, int h, int channels, int targetW, int maxH);
 void removeBackground(Raster&);
 Raster sketch(Raster const&);
@@ -42,8 +55,11 @@ Raster mirror(Raster const&);
 enum class Font { Pixel, Round, Block, Digital, Outline, Depth, Neon, Fire, Chrome, Dots, Count };
 Raster textRaster(std::string const& text, bool bold, bool italic, int scale, int color, Font font = Font::Pixel);
 
-enum class Shape { Cube, Pyramid, Sphere, Diamond, Gem, Star, Torus, Count };
-std::vector<Raster> render3D(Shape, int hue, int size, int frames);  // giro completo en bucle
+enum class Shape { Cube, Pyramid, Sphere, Diamond, Gem, Star, Torus, Heart, Crystal, Planet, Knot, Count };
+enum class Look { Solid, Wire, Neon, Count };
+enum class Spin { Turn, Flip, Free, Count };
+// giro completo en bucle
+std::vector<Raster> render3D(Shape, int hue, int size, int frames, Look look = Look::Solid, Spin spin = Spin::Turn);
 
 struct Frame { std::vector<uint8_t> rgba; };
 struct Gif { int w = 0, h = 0; std::vector<Frame> frames; };
