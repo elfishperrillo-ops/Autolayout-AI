@@ -1,4 +1,4 @@
-# AutoLayout AI v0.10.0
+# AutoLayout AI v0.11.0
 
 Objetivo: GD 2.2091, Geode 6.0.0, Android ARM64.
 
@@ -29,6 +29,12 @@ Objetivo: GD 2.2091, Geode 6.0.0, Android ARM64.
 - Importar imágenes: detalle 48/96/160/256/320, tamaño en nivel x0.25/x0.5/x1, tramado apagado por defecto
 - Archivos hasta 32 MB; cuadros de GIF hasta 2048 px
 - Menú: barra lateral, cabecera con contador de objetos, color por sección, ajuste a la pantalla
+
+## Etapa 10
+- Generador de layouts nuevo (src/core/Layout.cpp): relieve, torres, plataformas, orbes, trampolines, túneles, sierras, nave, wave y ovni
+- Temas Mixto, Sierras, Torres, Cueva; vista previa animada en el menú antes de colocar
+- Tramos de cubo comprobados con una simulación aproximada de la física (vel. 1x); nave/ovni/wave se arman alrededor de una ruta libre
+- Arreglos: línea de la cabecera cruzaba el contador; la pestaña Arte recalculaba la imagen en cada toque; GIF grandes daban lag
 
 ## Comprobado fuera del juego
 Pruebas de la lógica (core_test, art_test) y revisión de sintaxis contra los headers de Geode 6.0.0.

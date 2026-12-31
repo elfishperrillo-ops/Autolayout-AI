@@ -3,7 +3,7 @@
   "gd": { "android": "2.2091" },
   "id": "autolayout.ai",
   "name": "AutoLayout AI",
-  "version": "v0.10.0",
+  "version": "v0.11.0",
   "developer": "AutoLayout AI Project",
   "description": "Generador de layouts y decoración para el editor.",
   "tags": ["utility", "editor"],

@@ -8,7 +8,7 @@ namespace aleditor {
     constexpr int LAYOUT_LAYER = 98;
     constexpr int DECO_LAYER = 99;
 
-    geode::Result<std::string> generate(al::LayoutOptions options);
+    geode::Result<std::string> placeLayout(al::Layout const& layout);
     geode::Result<std::string> decorate(al::Style const& style, al::DecoOptions options);
     geode::Result<std::string> removeLayer(int editorLayer);
     geode::Result<std::string> captureStyle();

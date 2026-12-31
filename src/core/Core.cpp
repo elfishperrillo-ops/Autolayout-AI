@@ -11,7 +11,6 @@ namespace al {
 namespace {
     constexpr float B = 30.f;
 
-    int rnd(std::mt19937& g, int a, int b) { return a + static_cast<int>(g() % (b - a + 1)); }
     float noise(std::mt19937& g, float amount) {
         return amount <= 0 ? 0.f : (static_cast<int>(g() % 2001) - 1000) / 1000.f * amount;
     }
@@ -43,104 +42,6 @@ bool isSolid(int id) {
     static std::set<int> const ids{1, 2, 3, 4, 5, 6, 7, 40, 62, 63, 64, 65, 66, 68,
         467, 468, 469, 470, 471, 472, 1202, 1203, 1204, 1205, 1208, 1209, 1210};
     return ids.count(id) > 0;
-}
-
-std::vector<Obj> generateLayout(LayoutOptions const& o) {
-    std::mt19937 g(o.seed);
-    std::vector<Obj> out;
-    int const d = std::clamp(o.difficulty, 0, 5);
-    int const rest[] = {8, 7, 6, 5, 5, 4};
-    int const spikes[] = {1, 2, 2, 3, 3, 3};
-    float const length = 2700.f + 1500.f * std::clamp(o.length, 0, 4);
-    float const end = o.startX + length;
-    float x = std::round(o.startX / B) * B + 15.f;
-    constexpr int TOP = 10;     // altura del techo en bloques
-
-    auto add = [&](int id, float px, float py, float rot = 0) { out.push_back({id, px, py, rot}); };
-    auto column = [&](float px, int from, int to) {
-        for (int h = from; h < to; ++h) add(1, px, 15 + h * B);
-    };
-    // pilar colgante con pico en la punta; "low" es el bloque mas bajo
-    auto hanging = [&](float px, int low) {
-        column(px, low, TOP);
-        add(8, px, 15 + (low - 1) * B, 180);
-    };
-    auto gear = [&](float px, float py) { add(rnd(g, 0, 1) ? 85 : 86, px, py); };
-
-    // Seccion de vuelo (nave u ovni): pares de pilares con picos en las puntas
-    auto flight = [&](int portal) {
-        bool const ufo = portal == 111;
-        int const gaps[] = {6, 6, 5, 5, 4, 4};
-        int const gap = gaps[d] + (ufo ? 1 : 0);   // espacio libre entre puntas
-        add(portal, x, 45);
-        x += 8 * B;
-        int floor = 1;
-        for (int i = 0; i < 4 + d / 2; ++i) {
-            floor = std::clamp(floor + rnd(g, -1, 1), 0, TOP - gap - 2);
-            for (int w = 0; w < 2; ++w) {
-                column(x + w * B, 0, floor);
-                add(8, x + w * B, 15 + floor * B);
-                hanging(x + w * B, floor + gap + 2);
-            }
-            gear(x + 4.5f * B, i % 2 ? 75 : 225);
-            x += (ufo ? 8 : 7) * B;
-        }
-        // salida: hueco de 3 bloques con el portal de cubo dentro
-        column(x, 0, floor);
-        column(x, floor + 3, TOP);
-        add(12, x, floor * B + 45);
-        x += 9 * B;
-    };
-
-    bool shipDone = !o.ship, ufoDone = !o.ufo;
-    int sinceHang = 0;
-    while (x < end) {
-        float const progress = (x - o.startX) / length;
-        if (!shipDone && progress > .3f) { shipDone = true; flight(13); continue; }
-        if (!ufoDone && progress > .65f) { ufoDone = true; flight(111); continue; }
-
-        float const before = x;
-        int const pattern = rnd(g, 0, d >= 3 ? 3 : (d >= 1 ? 2 : 1));
-        if (pattern == 0) {                      // picos
-            int const n = rnd(g, 1, spikes[d]);
-            for (int i = 0; i < n; ++i) add(8, x + i * B, 15);
-            x += n * B;
-        } else if (pattern == 1) {               // plataforma
-            int const len = rnd(g, d >= 4 ? 7 : 4, 8);
-            for (int i = 0; i < len; ++i) add(1, x + i * B, 15);
-            if (d >= 4 && len >= 8) add(8, x + 5 * B, 45);
-            x += len * B;
-        } else if (pattern == 2) {               // escalera
-            int const steps = rnd(g, 2, d >= 3 ? 3 : 2);
-            for (int s = 0; s < steps; ++s)
-                for (int i = 0; i < 3; ++i) column(x + (s * 3 + i) * B, 0, s + 1);
-            x += steps * 3 * B;
-        } else {                                 // plataformas sobre picos
-            int const count = rnd(g, 2, 3);
-            for (int p = 0; p < count; ++p) {
-                for (int i = 0; i < 2; ++i) add(1, x + i * B, 15);
-                x += 2 * B;
-                if (p + 1 < count) {
-                    add(8, x, 15);
-                    add(8, x + B, 15);
-                    x += 2 * B;
-                }
-            }
-        }
-        // estructura de arriba: engranajes y pilares lejos del alcance del salto
-        float const mid = (before + x) / 2;
-        if (++sinceHang % 2 == 0) {
-            float const hx = std::floor(mid / B) * B + 15;
-            hanging(hx, 8);
-            hanging(hx + B, 8);
-        } else {
-            gear(mid, 255);
-        }
-        x += rest[d] * B;
-    }
-    // techo continuo
-    for (float px = std::round(o.startX / B) * B + 15.f; px < x; px += B) add(1, px, 15 + TOP * B);
-    return out;
 }
 
 std::string layoutString(std::vector<Obj> const& layout, int editorLayer) {

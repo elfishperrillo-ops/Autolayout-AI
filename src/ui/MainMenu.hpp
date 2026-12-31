@@ -91,6 +91,12 @@ private:
     void onShip(cocos2d::CCObject*);
     void onUfo(cocos2d::CCObject*);
     void onGenerate(cocos2d::CCObject*);
+    void onNewLayout(cocos2d::CCObject*);
+    void onWave(cocos2d::CCObject*);
+    void onOrbs(cocos2d::CCObject*);
+    void onTheme(cocos2d::CCObject* sender);
+    void makeLayout(bool fresh);
+    void drawDemo();            // vista previa jugando el layout
     void onRemoveLayout(cocos2d::CCObject*);
     void onDecorate(cocos2d::CCObject*);
     void onRemoveDeco(cocos2d::CCObject*);
@@ -154,6 +160,10 @@ private:
     int m_lastX = 0, m_lastY = 0;
     bool m_painting = false;
     bool m_grid = false;
+    cocos2d::CCDrawNode* m_demo = nullptr;
+    cocos2d::CCRect m_demoRect;
+    float m_demoX = 0.f, m_demoY = 0.f;
+    int m_slow = 0;
     int m_startX = 0, m_startY = 0;
     cocos2d::CCDrawNode* m_stage = nullptr;
     std::map<int, float> m_pills;               // donde estaba cada seleccion

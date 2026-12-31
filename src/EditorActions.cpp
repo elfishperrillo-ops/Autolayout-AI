@@ -33,16 +33,19 @@ namespace {
 }
 
 namespace aleditor {
-    Result<std::string> generate(al::LayoutOptions options) {
+    Result<std::string> placeLayout(al::Layout const& layout) {
         auto lel = LevelEditorLayer::get();
         if (!lel) return Err(NO_EDITOR);
+        if (layout.objects.empty()) return Err("No hay layout que colocar");
 
-        // Se genera despues de lo que ya existe para no encimar nada
+        // Se pone despues de lo que ya existe para no encimar nada
         float last = 0;
         for (auto obj : objects(lel)) last = std::max(last, obj->getPositionX());
-        options.startX = std::max(465.f, last + 300.f);
+        float const shift = std::round((std::max(465.f, last + 300.f) - 465.f) / 30.f) * 30.f;
+        auto moved = layout.objects;
+        for (auto& ob : moved) ob.x += shift;
 
-        auto count = insert(lel, al::layoutString(al::generateLayout(options), LAYOUT_LAYER));
+        auto count = insert(lel, al::layoutString(moved, LAYOUT_LAYER));
         if (!count) return Err("El editor no acepto los objetos");
         return Ok(fmt::format("Layout creado: {} objetos (capa {})", count, LAYOUT_LAYER));
     }

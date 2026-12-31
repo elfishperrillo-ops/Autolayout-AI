@@ -42,8 +42,19 @@ struct LayoutOptions {
     bool ufo = true;
     unsigned seed = 1;
     float startX = 465;
+    bool wave = true;
+    bool orbs = true;       // orbes y trampolines
+    int theme = 0;          // 0 equilibrado, 1 sierras, 2 torres, 3 caverna
 };
 
+struct PathPoint { float x, y; };
+struct Layout {
+    std::vector<Obj> objects;
+    std::vector<PathPoint> path;    // ruta de ejemplo del jugador
+    float end = 0;
+};
+
+Layout buildLayout(LayoutOptions const&);
 std::vector<Obj> generateLayout(LayoutOptions const&);
 
 struct DecoOptions {

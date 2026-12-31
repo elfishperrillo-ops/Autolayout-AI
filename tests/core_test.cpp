@@ -2,19 +2,33 @@
 #include <cassert>
 #include <cstdio>
 #include <algorithm>
+#include <cmath>
+#include <set>
+#include <tuple>
 using namespace al;
 int main() {
     auto styles = builtinStyles();
     for (int d = 0; d < 6; ++d)
         for (int len = 0; len < 5; ++len)
-            for (unsigned seed = 1; seed < 200; ++seed) {
-                LayoutOptions o; o.difficulty = d; o.length = len; o.seed = seed; o.ship = seed % 2; o.ufo = seed % 3;
-                auto l = generateLayout(o);
-                assert(!l.empty());
-                for (size_t i = 0; i < l.size(); ++i) assert(l[i].x >= 465 && l[i].y >= 0);
-                for (size_t i = 0; i < l.size(); ++i)        // sin objetos superpuestos
-                    for (size_t j = i + 1; j < std::min(l.size(), i + 40); ++j)
-                        assert(!(l[i].x == l[j].x && l[i].y == l[j].y && l[i].id == l[j].id));
+            for (unsigned seed = 1; seed < 41; ++seed) {
+                LayoutOptions o; o.difficulty = d; o.length = len; o.seed = seed; o.theme = seed % 4;
+                o.ship = seed % 2; o.ufo = seed % 3 == 0; o.wave = seed % 5 < 2; o.orbs = seed % 7 != 0;
+                auto l = buildLayout(o);
+                assert(!l.objects.empty() && !l.path.empty());
+                std::set<std::tuple<int, float, float>> unique;
+                for (auto const& ob : l.objects) {
+                    assert(ob.x >= 465 && ob.y >= 0);
+                    assert(unique.insert({ob.id, ob.x, ob.y}).second);   // sin superpuestos
+                }
+                // la ruta llega al final, sin huecos y sin tocar peligros ni bloques
+                assert(l.path.back().x > l.end - 90);
+                for (size_t i = 1; i < l.path.size(); ++i) assert(l.path[i].x - l.path[i - 1].x < 80);
+                for (auto const& p : l.path)
+                    for (auto const& ob : l.objects) {
+                        float const dx = std::abs(ob.x - p.x), dy = std::abs(ob.y - p.y);
+                        if (ob.id == 8) assert(!(dx < 15 && dy < 17));
+                        if (ob.id == 1) assert(!(dx < 18 && dy < 18));
+                    }
             }
     LayoutOptions o; o.length = 4; o.ship = true;
     auto l = generateLayout(o);

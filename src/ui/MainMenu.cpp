@@ -49,6 +49,14 @@ namespace {
 
         int shape = 0, hue = 0, solidSize = 1;
         int font = 1;
+
+        al::Layout layout;          // diseno que se ve en la vista previa
+        std::string layoutKey;
+        unsigned seed = 0;
+
+        int sourceId = 0;           // cambia al cargar otra imagen
+        std::string artKey;
+        std::vector<al::Raster> artFrames;
     } s_work;
 
     char const* tr(char const* es, char const* en) {
@@ -278,6 +286,10 @@ void MainMenu::burst(CCPoint position) {
 void MainMenu::frame(float delta) {
     m_time += delta;
     this->drawStage();
+    if (m_demo && !s_work.layout.path.empty()) {
+        if (menuAnimations()) m_demoX += std::min(delta, .1f) * 311.58f;
+        this->drawDemo();
+    }
     if (m_reveal < 1.f && m_artNode && !m_frames.empty()) {
         m_reveal = std::min(1.f, m_reveal + delta / .45f);
         this->showRaster(m_frames[m_frame % m_frames.size()]);
@@ -579,6 +591,10 @@ void MainMenu::refreshArt(bool reveal) {
     if (m_tab == Draw) {
         m_frames.push_back(s_work.canvas);
     } else if (m_tab == Art && !s_work.source.frames.empty()) {
+        auto key = fmt::format("{} {} {} {}", s_work.sourceId, s_work.rotation, s_work.mirror, s_work.flipV);
+        for (auto name : {"image-mode", "detail2", "dither", "bright", "contrast", "saturation", "outline"})
+            key += fmt::format(" {}", Mod::get()->getSavedValue<int64_t>(name, -1));
+        if (key != s_work.artKey) {
         int const widths[] = {48, 96, 160, 256, 320};
         int const mode = saved("image-mode", 0, 3);
         al::ImageOptions options;
@@ -602,6 +618,11 @@ void MainMenu::refreshArt(bool reveal) {
             if (s_work.flipV) r = al::flipVertical(r);
             m_frames.push_back(std::move(r));
         }
+            s_work.artKey = key;
+            s_work.artFrames = m_frames;
+        } else {
+            m_frames = s_work.artFrames;
+        }
     } else if (m_tab == Text) {
         m_frames.push_back(al::textRaster(s_work.text, s_work.bold, s_work.italic, s_work.textScale, s_work.textColor,
                                           static_cast<al::Font>(s_work.font)));
@@ -612,6 +633,8 @@ void MainMenu::refreshArt(bool reveal) {
                                 static_cast<al::Look>(saved("look", 0, 2)), static_cast<al::Spin>(saved("spin", 0, 2)));
     }
 
+    // en imagenes grandes no se anima la aparicion: trababa el menu
+    if (!m_frames.empty() && m_frames.front().w * m_frames.front().h > 12000) m_reveal = 1.f;
     if (!m_frames.empty()) this->showRaster(m_frames.front());
     else if (m_artNode) m_artNode->clear();
 
@@ -637,6 +660,8 @@ void MainMenu::refreshArt(bool reveal) {
 
 void MainMenu::tick(float) {
     if (m_frames.size() < 2 || !m_artNode || m_reveal < 1.f) return;
+    // los GIF grandes se previsualizan mas lento para no dar lag
+    if (m_frames.front().w * m_frames.front().h > 12000 && ++m_slow % 4) return;
     m_frame = (m_frame + 1) % m_frames.size();
     this->showRaster(m_frames[m_frame]);
 }
@@ -768,7 +793,7 @@ void MainMenu::buildHeader(bool animate) {
     auto note = label(notes[m_tab], .45f, 220.f, SOFT_TEXT);
     note->setAnchorPoint({0.f, .5f});
     this->add(note, {SIDE + 8.f, H - 28.f}, 6);
-    auto line = ui::box({190.f, 2.f}, 1.f, ui::color(this->accent()));
+    auto line = ui::box({104.f, 2.f}, 1.f, ui::color(this->accent()));
     line->setAnchorPoint({0.f, .5f});
     this->add(line, {SIDE + 238.f, H - 22.f}, 4);
     if (animate) {
@@ -790,6 +815,7 @@ void MainMenu::rebuild(bool animate) {
     m_content.clear();
     m_artNode = nullptr;
     m_stage = nullptr;
+    m_demo = nullptr;
     m_info = nullptr;
     m_frames.clear();
     if (!menuAnimations()) animate = false;
@@ -825,7 +851,7 @@ void MainMenu::rebuild(bool animate) {
     CCPoint const from = m_slide == 0 ? ccp(0.f, -22.f) : ccp(0.f, m_slide * -45.f);
     for (size_t i = before; i < m_content.size(); ++i) {
         auto node = m_content[i];
-        if (node == m_artNode || node == m_stage) continue;
+        if (node == m_artNode || node == m_stage || node == m_demo) continue;
         auto const target = node->getPosition();
         node->setPosition(target + from);
         float const delay = std::min(.22f, (i - before) * .008f);
@@ -836,25 +862,149 @@ void MainMenu::rebuild(bool animate) {
 
 // ---------- Diseno ----------
 
+void MainMenu::makeLayout(bool fresh) {
+    al::LayoutOptions options;
+    options.difficulty = saved("difficulty", 1, 5);
+    options.length = saved("length", 2, 4);
+    options.ship = !saved("no-ship", 0, 1);
+    options.ufo = !saved("no-ufo", 0, 1);
+    options.wave = !saved("no-wave", 0, 1);
+    options.orbs = !saved("no-orbs", 0, 1);
+    options.theme = saved("theme", 0, 3);
+    if (fresh || !s_work.seed) s_work.seed = newSeed();
+    options.seed = s_work.seed;
+    auto key = fmt::format("{} {} {} {} {} {} {} {}", options.difficulty, options.length, options.ship, options.ufo,
+                           options.wave, options.orbs, options.theme, options.seed);
+    if (key == s_work.layoutKey) return;
+    s_work.layoutKey = key;
+    s_work.layout = al::buildLayout(options);
+    std::stable_sort(s_work.layout.objects.begin(), s_work.layout.objects.end(),
+                     [](al::Obj const& a, al::Obj const& b) { return a.x < b.x; });
+    m_demoX = 0.f;
+}
+
+// Dibuja la parte del layout que se ve y al jugador siguiendo la ruta
+void MainMenu::drawDemo() {
+    auto const& layout = s_work.layout;
+    auto const& path = layout.path;
+    m_demo->clear();
+    if (path.empty()) return;
+    float const scale = m_demoRect.size.height / 420.f;          // 14 bloques de alto
+    float const view = m_demoRect.size.width / scale;
+    if (m_demoX > layout.end - path.front().x) m_demoX = 0.f;
+    float const playerX = path.front().x + m_demoX;
+    auto after = std::lower_bound(path.begin(), path.end(), playerX,
+                                  [](al::PathPoint const& p, float x) { return p.x < x; });
+    auto const at = after == path.end() ? path.back() : *after;
+    float const camera = playerX - view * .25f;
+    m_demoY += (std::max(0.f, at.y - 140.f) - m_demoY) * .08f;    // la camara sube suave
+
+    float const left = m_demoRect.origin.x, bottom = m_demoRect.origin.y + 3.f;
+    float const right = m_demoRect.getMaxX(), top = m_demoRect.getMaxY() - 2.f;
+    auto map = [&](float x, float y) { return ccp(left + (x - camera) * scale, bottom + (y - m_demoY) * scale); };
+    auto const tone = this->accent();
+    // todo se recorta a la caja
+    auto rect = [&](float x0, float y0, float x1, float y1, ccColor4F color) {
+        x0 = std::max(x0, left + 2.f);
+        x1 = std::min(x1, right - 2.f);
+        y0 = std::max(y0, bottom - 1.f);
+        y1 = std::min(y1, top);
+        if (x1 > x0 && y1 > y0) ui::polygon(m_demo, {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}}, color);
+    };
+    float const half = 15.f * scale;
+    auto first = std::lower_bound(layout.objects.begin(), layout.objects.end(), camera - 40.f,
+                                  [](al::Obj const& o, float x) { return o.x < x; });
+    for (auto it = first; it != layout.objects.end() && it->x < camera + view + 40.f; ++it) {
+        auto const p = map(it->x, it->y);
+        bool const inside = p.x > left + half + 1.f && p.x < right - half - 1.f && p.y > bottom + half - 2.f &&
+                            p.y < top - half;
+        if (it->id == 1) {
+            rect(p.x - half, p.y - half, p.x + half, p.y + half, ui::color({235, 240, 255}));
+            rect(p.x - half + .6f, p.y - half + .6f, p.x + half - .6f, p.y + half - .6f, ui::color({8, 9, 18}));
+            continue;
+        }
+        if (!inside) continue;
+        if (it->id == 8) {
+            float const up = it->rot == 0 ? half : -half;
+            ui::polygon(m_demo, {{p.x - half, p.y - up}, {p.x + half, p.y - up}, {p.x, p.y + up}},
+                        ui::color({255, 70, 100}), .4f, ui::color({255, 190, 200}));
+        } else if (it->id == 88 || it->id == 89 || it->id == 85 || it->id == 86) {
+            bool const saw = it->id >= 88;
+            float const radius = half * (saw ? 1.2f : 1.5f), spin = m_time * (saw ? 5.f : 1.5f);
+            auto const color = saw ? ui::color({255, 70, 100}) : ui::color({130, 145, 200}, .7f);
+            for (int i = 0; i < 8; ++i) {
+                float const a = spin + i * .785398f;
+                m_demo->drawSegment(p, {p.x + std::cos(a) * radius, p.y + std::sin(a) * radius}, .8f, color);
+            }
+            m_demo->drawDot(p, radius * .45f, color);
+        } else if (it->id == 36) {
+            m_demo->drawDot(p, half * 1.1f, ui::color({255, 220, 40}, .35f));
+            m_demo->drawDot(p, half * .65f, ui::color({255, 225, 60}));
+        } else if (it->id == 35) {
+            rect(p.x - half, p.y - 1.f, p.x + half, p.y + 1.5f, ui::color({255, 225, 60}));
+        } else {   // portales
+            auto const color = it->id == 13 ? ccc3(255, 90, 220) : it->id == 111 ? ccc3(255, 165, 40)
+                             : it->id == 660 ? ccc3(40, 200, 255) : ccc3(70, 255, 110);
+            float const reach = std::min(half * 2.6f, std::min(top - p.y, p.y - bottom));
+            rect(p.x - half * .8f, p.y - reach, p.x + half * .8f, p.y + reach, ui::color(color, .35f));
+            rect(p.x - half * .25f, p.y - reach, p.x + half * .25f, p.y + reach, ui::color(color));
+        }
+    }
+    // estela y jugador
+    for (int i = 1; i <= 14; ++i) {
+        float const x = playerX - i * 9.f;
+        auto point = std::lower_bound(path.begin(), path.end(), x,
+                                      [](al::PathPoint const& p, float v) { return p.x < v; });
+        if (x < path.front().x || point == path.end()) continue;
+        auto const p = map(point->x, point->y);
+        if (p.x > left + 4.f && p.y > bottom && p.y < top)
+            m_demo->drawDot(p, half * .5f * (1.f - i / 16.f), ui::color(tone, .6f * (1.f - i / 15.f)));
+    }
+    auto const me = map(playerX, at.y);
+    rect(me.x - half, me.y - half, me.x + half, me.y + half, ui::color({255, 255, 255}));
+    rect(me.x - half * .7f, me.y - half * .7f, me.x + half * .7f, me.y + half * .7f, ui::color(tone));
+    // barra de avance
+    float const done = std::clamp(m_demoX / (layout.end - path.front().x), 0.f, 1.f);
+    rect(left + 4.f, top - 3.f, left + 4.f + (m_demoRect.size.width - 8.f) * done, top - 1.f, ui::color(tone));
+}
+
 void MainMenu::buildLayout() {
-    this->segments(tr("Dificultad", "Difficulty"), {"Easy", "Normal", "Hard", "Harder", "Insane", "Demon"},
-                   saved("difficulty", 1, 5), {CX, 200.f}, 420.f, menu_selector(MainMenu::onDifficulty));
-    this->segments(tr("Largo", "Length"), {"XS", "S", "M", "L", "XL"},
-                   saved("length", 2, 4), {CX, 157.f}, 420.f, menu_selector(MainMenu::onLength));
-    this->segments(tr("Animacion al decorar", "Animation when decorating"),
-                   {tr("Nada", "None"), "Fade", tr("Sube", "Up"), tr("Baja", "Down"), tr("Crece", "Grow"),
-                    tr("Pulso", "Pulse"), tr("Flota", "Float")},
-                   saved("animation", 0, 6), {CX, 114.f}, 420.f, menu_selector(MainMenu::onAnimation));
-    this->toggle(tr("Nave", "Ship"), {CX - 80.f, 78.f}, 110.f, !saved("no-ship", 0, 1), menu_selector(MainMenu::onShip));
-    this->toggle(tr("Ovni", "UFO"), {CX + 80.f, 78.f}, 110.f, !saved("no-ufo", 0, 1), menu_selector(MainMenu::onUfo));
-    this->chip(tr("Generar", "Generate"), {CX - 62.f, 34.f}, {270.f, 32.f}, true, menu_selector(MainMenu::onGenerate), 0);
-    this->chip(tr("Borrar", "Clear"), {CX + 147.f, 34.f}, {130.f, 32.f}, false, menu_selector(MainMenu::onRemoveLayout), 0);
+    CCPoint const center = {CX, 180.f};
+    CCSize const size = {440.f, 94.f};
+    this->add(ui::box(size, 9.f, ui::color({8, 9, 20}), 1.f, ui::color(this->accent(), .8f)), center, 3);
+    m_demoRect = {center.x + m_offset.x - size.width / 2.f, center.y + m_offset.y - size.height / 2.f,
+                  size.width, size.height};
+    m_demo = ui::canvas();
+    this->add(m_demo, {-m_offset.x, -m_offset.y}, 5);
+    this->makeLayout(false);
+    this->drawDemo();
+
+    this->segments(nullptr, {"Easy", "Normal", "Hard", "Harder", "Insane", "Demon"},
+                   saved("difficulty", 1, 5), {CX, 119.f}, 440.f, menu_selector(MainMenu::onDifficulty));
+    this->segments(nullptr, {tr("Mixto", "Mixed"), tr("Sierras", "Saws"), tr("Torres", "Towers"), tr("Cueva", "Cave")},
+                   saved("theme", 0, 3), {CX - 92.f, 94.f}, 256.f, menu_selector(MainMenu::onTheme));
+    this->segments(nullptr, {"XS", "S", "M", "L", "XL"},
+                   saved("length", 2, 4), {CX + 134.f, 94.f}, 172.f, menu_selector(MainMenu::onLength));
+    this->toggle(tr("Nave", "Ship"), {CX - 165.f, 68.f}, 100.f, !saved("no-ship", 0, 1), menu_selector(MainMenu::onShip));
+    this->toggle(tr("Ovni", "UFO"), {CX - 55.f, 68.f}, 100.f, !saved("no-ufo", 0, 1), menu_selector(MainMenu::onUfo));
+    this->toggle("Wave", {CX + 55.f, 68.f}, 100.f, !saved("no-wave", 0, 1), menu_selector(MainMenu::onWave));
+    this->toggle(tr("Orbes", "Orbs"), {CX + 165.f, 68.f}, 100.f, !saved("no-orbs", 0, 1), menu_selector(MainMenu::onOrbs));
+    this->text(fmt::format("{} {} | {}", s_work.layout.objects.size(), tr("objetos", "objects"),
+                           tr("tramos de cubo probados en simulacion", "cube parts tested in simulation")).c_str(),
+               {CX, 48.f}, .45f, SOFT_TEXT, 440.f);
+    this->chip(tr("Otro diseno", "New design"), {CX - 155.f, 23.f}, {130.f, 30.f}, false, menu_selector(MainMenu::onNewLayout), 0);
+    this->chip(tr("Colocar layout", "Place layout"), {CX + 2.f, 23.f}, {176.f, 30.f}, true, menu_selector(MainMenu::onGenerate), 0);
+    this->chip(tr("Borrar", "Clear"), {CX + 157.f, 23.f}, {126.f, 30.f}, false, menu_selector(MainMenu::onRemoveLayout), 0);
 }
 
 void MainMenu::buildDeco() {
-    this->preview(alstore::active(), {CX, 163.f}, {420.f, 112.f});
+    this->preview(alstore::active(), {CX, 176.f}, {420.f, 92.f});
+    this->segments(tr("Animacion", "Animation"),
+                   {tr("Nada", "None"), "Fade", tr("Sube", "Up"), tr("Baja", "Down"), tr("Crece", "Grow"),
+                    tr("Pulso", "Pulse"), tr("Flota", "Float")},
+                   saved("animation", 0, 6), {CX, 108.f}, 420.f, menu_selector(MainMenu::onAnimation));
     this->segments(tr("Densidad del fondo", "Background density"), {tr("Ligera", "Light"), "Normal", tr("Brutal", "Max")},
-                   saved("density", 1, 2), {CX, 80.f}, 420.f, menu_selector(MainMenu::onDensity));
+                   saved("density", 1, 2), {CX, 68.f}, 420.f, menu_selector(MainMenu::onDensity));
     this->chip(tr("Decorar", "Decorate"), {CX - 62.f, 34.f}, {270.f, 32.f}, true, menu_selector(MainMenu::onDecorate), 0);
     this->chip(tr("Quitar", "Remove"), {CX + 147.f, 34.f}, {130.f, 32.f}, false, menu_selector(MainMenu::onRemoveDeco), 0);
 }
@@ -1136,6 +1286,9 @@ AL_BAR(onBpm, "bpm")
 AL_BAR(onPower, "power")
 AL_FLIP(onShip, "no-ship")
 AL_FLIP(onUfo, "no-ufo")
+AL_FLIP(onWave, "no-wave")
+AL_FLIP(onOrbs, "no-orbs")
+AL_BAR(onTheme, "theme")
 AL_FLIP(onGlow, "no-glow")
 AL_FLIP(onDither, "dither")
 AL_FLIP(onOutline, "outline")
@@ -1246,6 +1399,7 @@ void MainMenu::loadImage(std::filesystem::path const& path) {
     s_work.rotation = 0;
     s_work.mirror = false;
     s_work.flipV = false;
+    ++s_work.sourceId;
     this->rebuild(false);
 }
 
@@ -1307,13 +1461,13 @@ void MainMenu::onResetButton(CCObject*) {
 }
 
 void MainMenu::onGenerate(CCObject*) {
-    al::LayoutOptions options;
-    options.difficulty = saved("difficulty", 1, 5);
-    options.length = saved("length", 2, 4);
-    options.ship = !saved("no-ship", 0, 1);
-    options.ufo = !saved("no-ufo", 0, 1);
-    options.seed = newSeed();
-    this->report(aleditor::generate(options));
+    this->makeLayout(false);
+    this->report(aleditor::placeLayout(s_work.layout));
+}
+
+void MainMenu::onNewLayout(CCObject*) {
+    this->makeLayout(true);
+    AL_REFRESH();
 }
 
 void MainMenu::onRemoveLayout(CCObject*) {
